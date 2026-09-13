@@ -8,7 +8,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/v03');await mkdir(output,{recursive:true});
+const output=resolve(root,'artifacts/v04');await mkdir(output,{recursive:true});
 const server=await createServer({root,server:{host:'127.0.0.1',port:0,strictPort:true},clearScreen:false});
 let browser;
 try{
@@ -64,6 +64,62 @@ try{
   const beforeResize=await page.locator('#render-canvas').boundingBox();await page.setViewportSize({width:1100,height:780});await page.waitForTimeout(250);
   const afterResize=await page.locator('#render-canvas').boundingBox();assert(afterResize.width>0&&afterResize.width!==beforeResize.width);
   assert.deepEqual(errors,[]);
+  console.log('Checking safe vehicle exit and walking...');
+  assert(Math.abs(baseline.state.character.height-1.75)<.02);
+  await page.getByRole('button',{name:'开始驾驶',exact:true}).click();
+  await page.keyboard.down('w');await page.waitForFunction(()=>window.__GTA_SH__.state.speed>1.2,null,{timeout:10000});
+  await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'drive','Cannot exit a moving car');
+  await page.keyboard.up('w');await page.keyboard.down('Space');await page.waitForFunction(()=>Math.abs(window.__GTA_SH__.state.speed)<.05,null,{timeout:10000});await page.keyboard.up('Space');
+  await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'walk');
+  const outside=await page.evaluate(()=>window.__GTA_SH__.state);assert(outside.character.visible);assert(outside.interaction.vehicleDistance>1);
+  assert(Object.values(outside.walker.cameraPosition).every(Number.isFinite),'Walking camera must have finite world coordinates after exiting');
+  const parked={...outside.vehiclePosition};
+  await page.keyboard.down('w');await page.waitForTimeout(700);const walked=await page.evaluate(()=>window.__GTA_SH__.state);await page.keyboard.up('w');assert(walked.speed>1&&walked.speed<=2.21);
+  await page.keyboard.down('Shift');await page.keyboard.down('w');await page.waitForFunction(()=>window.__GTA_SH__.state.interaction.vehicleDistance>5,null,{timeout:15000});const ran=await page.evaluate(()=>window.__GTA_SH__.state);await page.keyboard.up('w');await page.keyboard.up('Shift');assert(ran.speed>3.8&&ran.speed<=4.51);
+  assert.deepEqual(ran.vehiclePosition,parked,'Walking must not move the parked car');
+  await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'walk','Distant entry must be denied');
+  await page.getByRole('button',{name:'开始驾驶',exact:true}).click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'walk','The driving button must not remotely enter the car');
+  const away=await page.evaluate(()=>window.__GTA_SH__.state);await page.keyboard.press('c');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');
+  await page.locator('#places .place-button').first().click();const observing=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.hypot(observing.x-away.x,observing.z-away.z)<.001,'Map focus does not teleport the walker');
+  await page.getByRole('button',{name:'下车步行',exact:true}).first().click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'walk');
+  await page.screenshot({path:resolve(output,'walking-character-day.png'),fullPage:true});
+  await page.keyboard.press('r');await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'drive');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.character.visible),false);
+  await page.keyboard.press('f');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'walk');
+  console.log('Checking actual walking to the first exploration point...');
+  await page.locator('#mission-start').click();
+  const activity=await page.evaluate(()=>window.__GTA_SH__.exploration);assert(activity.plan&&activity.plan.stops.length===3);assert(activity.progress.started);assert.equal(activity.progress.completed.length,0);
+  await page.keyboard.press('e');assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.completed.length),0,'Cannot record a distant point');
+  // The first point is across the parked car. Walk past its nose before crossing.
+  await page.keyboard.down('Shift');await page.keyboard.down('w');
+  try{await page.waitForFunction(()=>{const s=window.__GTA_SH__.state,v=s.vehiclePosition;return (s.x-v.x)*Math.sin(v.yaw)+(s.z-v.z)*Math.cos(v.yaw)>4;},null,{timeout:20000});}
+  finally{await page.keyboard.up('w');await page.keyboard.up('Shift');}
+  const target=activity.next;const held=new Set();const deadline=Date.now()+60000;let reached=false;
+  try{
+    while(Date.now()<deadline){
+      const actor=await page.evaluate(()=>window.__GTA_SH__.state);const dx=target.x-actor.x,dz=target.z-actor.z,d=Math.hypot(dx,dz);
+      if(d<target.radius-1){reached=true;break;}
+      const yaw=actor.walker.cameraYaw;const forward=dx*Math.sin(yaw)+dz*Math.cos(yaw),right=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+      const wanted=new Set(['Shift']);if(Math.abs(forward)>d*.22)wanted.add(forward>0?'w':'s');if(Math.abs(right)>d*.22)wanted.add(right>0?'d':'a');
+      for(const key of held)if(!wanted.has(key)){await page.keyboard.up(key);held.delete(key);}
+      for(const key of wanted)if(!held.has(key)){await page.keyboard.down(key);held.add(key);}
+      await page.waitForTimeout(350);
+    }
+  }finally{for(const key of held)await page.keyboard.up(key);}
+  if(!reached){console.log('Walking failure state:',JSON.stringify(await page.evaluate(()=>window.__GTA_SH__.state)),'Target:',JSON.stringify(target));await page.screenshot({path:resolve(output,'walking-route-failure.png'),fullPage:true});}
+  assert(reached,'Could not physically walk to the first safe exploration point');
+  await page.keyboard.press('c');await page.keyboard.press('e');assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.completed.length),0,'Observation mode cannot record a nearby point');
+  await page.keyboard.press('c');await page.locator('#toast').waitFor({state:'hidden'});await page.screenshot({path:resolve(output,'exploration-first-point.png'),fullPage:true});
+  await page.keyboard.press('e');await page.waitForTimeout(200);assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.completed.length),1);
+  const completedBeforeReload=await page.evaluate(()=>window.__GTA_SH__.exploration.progress);
+  await page.locator('#lighting-button').click();await page.setViewportSize({width:1440,height:1000});
+  const beforeOrbit=await page.evaluate(()=>window.__GTA_SH__.state);
+  await page.mouse.move(1200,350);await page.mouse.down();await page.mouse.move(700,350,{steps:20});await page.mouse.up();
+  const afterOrbit=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.abs(afterOrbit.walker.cameraYaw-beforeOrbit.walker.cameraYaw-2)<.01,'Dragging rotates walking view');assert.equal(afterOrbit.x,beforeOrbit.x);assert.equal(afterOrbit.z,beforeOrbit.z);
+  assert(Object.values(afterOrbit.walker.cameraPosition).every(Number.isFinite),'Walking camera must stay finite after movement, observation and dragging');
+  await page.locator('#toast').waitFor({state:'hidden'});await page.waitForTimeout(500);await page.screenshot({path:resolve(output,'walking-exploration-dusk.png'),fullPage:true});
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
+  const restored=await page.evaluate(()=>window.__GTA_SH__.exploration.progress);assert.deepEqual(restored,completedBeforeReload,'Exploration progress must survive reload');
+  assert.deepEqual(errors,[]);
   console.log('Checking individual landmark fallback...');
   const pearl=manifest.models.find(model=>model.id==='oriental-pearl');
   await page.route('**/oriental-pearl.glb',route=>route.fulfill({status:200,contentType:'model/gltf-binary',body:Buffer.alloc(pearl.bytes)}));
@@ -79,6 +135,11 @@ try{
   await page.unroute('**/city/shanghai.json');await page.locator('#retry-button').click();await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
   assert.deepEqual(errors,[]);
   assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.landmarks.loaded),4);
-  const result={status:'passed',version:'0.3.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city loaded','four reference landmarks at correct heights','only loaded replacements excluded','individual corrupt GLB preserves its whitebox','day/dusk toggle without material or light growth','drive/observe switching','W acceleration','Space brake','R reset','driving works after lighting button','OSM landmark focus','road-name search','source dialog','resize','load failure stays visible and retry recovers','no unexpected browser errors'],limitations:['Reference reconstructions and procedural streets; not survey/BIM or a fidelity/performance benchmark.']};
+  console.log('Checking blocked-save fallback...');
+  await page.evaluate(()=>localStorage.removeItem(window.__GTA_SH__.exploration.storageKey));
+  await page.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='gta-shanghai-exploration-v1')throw new DOMException('Test blocked storage','QuotaExceededError');return original.call(this,key,value);};});
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});await page.locator('#mission-start').click();
+  assert(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.started));assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.storageAvailable),false);assert.match(await page.locator('#mission-save').innerText(),/本次页面/);assert.deepEqual(errors,[]);
+  const result={status:'passed',version:'0.4.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
   await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

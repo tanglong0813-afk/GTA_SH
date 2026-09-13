@@ -1,36 +1,41 @@
 import './styles.css';
 import {createCityScene, type CityMode, type CityView} from './city/scene';
 import type {CityData, Point2} from './city/types';
+import {planBundExploration,freshExploration,readExploration,startExploration,currentStop,advanceExploration,type ExplorationPlan,type ExplorationProgress} from './city/exploration.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('页面缺少应用容器');
 app.innerHTML = `
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="上海 GTA 首页"><span class="brand-symbol">沪</span><span>SHANGHAI<span class="brand-sub">OPEN CITY / GTA SH</span></span></a>
-    <div class="edition"><span class="signal-dot"></span>地标与街景 · 第二阶段</div>
+    <div class="edition"><span class="signal-dot"></span>步行与探索 · v0.4</div>
     <h1>沿江而行<span>黄浦江两岸</span></h1>
     <p class="intro">从外滩到陆家嘴，沿江看见上海。</p>
     <div class="mode-switch" aria-label="控制模式">
       <button id="observe-mode" type="button" aria-pressed="true" disabled>城市浏览</button>
       <button id="drive-mode" type="button" aria-pressed="false" disabled>开始驾驶</button>
+      <button id="walk-mode" type="button" aria-pressed="false" disabled>下车步行</button>
     </div>
     <div class="sidebar-content"><section class="search-section" aria-labelledby="search-label">
       <label id="search-label" for="place-search">寻找街道与地标</label>
       <div class="search-box"><span aria-hidden="true">⌕</span><input id="place-search" type="search" placeholder="例如：外滩、中山东一路" autocomplete="off" disabled></div>
       <div id="search-results" class="search-results" hidden></div>
     </section>
+    <section class="mission-card" aria-labelledby="mission-title"><div class="mission-heading"><h2 id="mission-title">沿江初行</h2><span id="mission-progress">0 / 3</span></div><p id="mission-description">步行记录三个沿江视点，给这座城市留一段自己的脚印。</p><p id="mission-distance">正在寻找安全的沿江点位…</p><div class="mission-actions"><button id="mission-start" type="button" disabled>开始探索</button><button id="mission-focus" type="button" disabled>查看视点</button><button id="mission-interact" type="button" hidden disabled>记录视点 <kbd>E</kbd></button></div><button id="mission-restart" class="mission-restart" type="button" hidden>重新探索</button><small id="mission-save">进度保存在当前浏览器</small></section>
     <section class="places-section" aria-labelledby="places-title"><div class="section-heading"><h2 id="places-title">沿岸坐标</h2><span>OSM</span></div><div id="places" class="places"><p class="muted">正在读取地图中的真实名称…</p></div></section>
-    <section class="map-section" aria-labelledby="map-title"><div class="section-heading"><h2 id="map-title">城区概览</h2><span>N ↑</span></div><canvas id="mini-map" aria-label="上海核心区域地图，点击定位浏览视角" width="520" height="360"></canvas><p class="map-note">点击地图定位 · 橙点为车辆</p></section>
+    <section class="map-section" aria-labelledby="map-title"><div class="section-heading"><h2 id="map-title">城区概览</h2><span>N ↑</span></div><canvas id="mini-map" aria-label="上海核心区域地图，点击定位浏览视角" width="520" height="360"></canvas><p class="map-note">橙点：当前角色 · 白点：停车位置 · 金圈：视点</p></section>
     </div><div class="data-summary"><div><strong id="building-count">—</strong><span>建筑对象</span></div><div><strong id="road-count">—</strong><span>道路片段</span></div><div><strong id="water-count">—</strong><span>水域</span></div></div>
     <footer class="sidebar-footer"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a><button id="details-button" type="button">数据与版本说明 ↗</button></footer>
   </aside>
   <main class="world-panel">
-    <canvas id="render-canvas" tabindex="0" aria-label="可浏览和驾驶的上海城市白模"></canvas>
-    <div class="world-header"><div class="world-tag"><span class="signal-dot"></span><span id="world-status">正在展开上海地图</span></div><div class="header-actions"><button id="lighting-button" type="button" disabled><span id="lighting-label">切换黄昏</span> <kbd>L</kbd></button><button id="overview-button" type="button" disabled>两岸全景</button><button id="reset-button" type="button" disabled>车辆归位 <kbd>R</kbd></button></div></div>
+    <canvas id="render-canvas" tabindex="0" aria-label="可浏览、驾驶和步行探索的上海城市"></canvas>
+    <div class="world-header"><div class="world-tag"><span class="signal-dot"></span><span id="world-status">正在展开上海地图</span></div><div class="header-actions"><button id="vehicle-action" type="button" disabled><span id="vehicle-action-label">下车步行</span> <kbd>F</kbd></button><button id="lighting-button" type="button" disabled><span id="lighting-label">切换黄昏</span> <kbd>L</kbd></button><button id="overview-button" type="button" disabled>两岸全景</button><button id="reset-button" type="button" disabled>回到起点 <kbd>R</kbd></button></div></div>
     <div class="location-card"><span id="view-label">城市浏览</span><strong id="road-name">黄浦江核心两岸</strong><span id="position-label">WGS84 → UTM 51N · 实际米制坐标</span></div>
     <div class="speed-card" hidden><strong id="speed-value">0</strong><span>KM/H</span></div>
+    <div class="walking-card" hidden><strong id="walking-status">步行探索</strong><span id="vehicle-distance"></span></div>
+    <div id="mission-prompt" class="mission-prompt" hidden>按 E 记录沿江视点</div>
     <div class="world-bottom"><p id="control-help">拖拽旋转 · 滚轮缩放 · 点击地图定位</p><span>参考地标 / 程序街景</span></div>
-    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 02</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
+    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 03</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
   <dialog id="data-dialog"><button id="close-dialog" class="dialog-close" type="button" aria-label="关闭数据说明">×</button><p class="edition">DATA / PROVENANCE</p><h2>真实数据，明确边界。</h2><p>城市主体来自 OSM 轮廓，四座地标采用有来源的参考重建；立面、车辆和街景是程序化美术，完整高还原与交通模拟仍在推进。</p><dl id="source-details"></dl><ul id="limitations"></ul><p class="dialog-footnote">楼高标记区分 OSM 高度、楼层推算和类型估算。数据快照时间不等于每个建筑的测绘日期。</p></dialog>
@@ -52,13 +57,56 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const mapBase = document.createElement('canvas');
 mapBase.width = miniMap.width; mapBase.height = miniMap.height;
 let searchItems: Array<{name: string; x: number; z: number; kind: string}> = [];
+const SAVE_KEY='gta-shanghai-exploration-v1';
+let explorationPlan:ExplorationPlan|null=null,explorationProgress:ExplorationProgress|null=null;
+let storageAvailable=true;
+
+function saveExploration(){
+  if(!explorationProgress)return;
+  try{localStorage.setItem(SAVE_KEY,JSON.stringify(explorationProgress));storageAvailable=true;}
+  catch{if(storageAvailable)notify('当前浏览器暂时无法保存，仍可在本页继续探索。');storageAvailable=false;}
+}
+function initialiseExploration(){
+  if(!city||!view)return;
+  const currentView=view;explorationPlan=planBundExploration(city,(x,z)=>!currentView.canStand(x,z));
+  if(!explorationPlan){explorationProgress=null;$('#mission-description').textContent='当前数据没有足够连续的安全视点，仍可自由浏览与步行。';return;}
+  let saved:string|null=null;let parsed:unknown=null;
+  try{saved=localStorage.getItem(SAVE_KEY);}catch{storageAvailable=false;}
+  try{parsed=JSON.parse(saved??'null');}catch{parsed=null;}
+  explorationProgress=readExploration(parsed,explorationPlan);$('#mission-title').textContent=explorationPlan.title;
+  refreshDestination();updateExploration();
+}
+function refreshDestination(){const stop=explorationPlan&&explorationProgress?.started?currentStop(explorationPlan,explorationProgress):null;view?.setDestination(stop);}
+function beginExploration(){
+  if(!explorationPlan||!explorationProgress)return;
+  explorationProgress=startExploration(explorationProgress);saveExploration();refreshDestination();updateExploration();canvas.focus();notify('停车按 F 下车，步行到金色视点后按 E 记录。');
+}
+function recordExploration(){
+  if(!view||!explorationPlan||!explorationProgress)return;
+  const result=advanceExploration(explorationPlan,explorationProgress,view.getState());
+  if(result.advanced){explorationProgress=result.progress;saveExploration();refreshDestination();}
+  notify(result.message);updateExploration();
+}
+function updateExploration(){
+  const enabled=!!(view&&explorationPlan&&explorationProgress);$<HTMLButtonElement>('#mission-start').disabled=!enabled;$<HTMLButtonElement>('#mission-focus').disabled=!enabled;
+  if(!enabled)return;
+  const plan=explorationPlan!,progress=explorationProgress!,state=view!.getState(),stop=currentStop(plan,progress);
+  const distance=stop?Math.hypot(stop.x-state.x,stop.z-state.z):0;const canRecord=!!stop&&progress.started&&state.mode==='walk'&&distance<=stop.radius;
+  $('#mission-progress').textContent=`${progress.completed.length} / ${plan.stops.length}`;
+  $('#mission-description').textContent=stop?(progress.started?`${stop.title} · ${stop.description}`:plan.description):'三个视点都已记录，继续自由探索这座城市。';
+  $('#mission-distance').textContent=stop?`下一视点 ${Math.round(distance)} 米${state.mode==='walk'?'':' · 下车步行后记录'}`:'沿江初行已完成';
+  $('#mission-start').hidden=progress.started;$('#mission-interact').hidden=!progress.started||!stop;$<HTMLButtonElement>('#mission-interact').disabled=!canRecord;
+  $<HTMLButtonElement>('#mission-focus').disabled=!stop;$('#mission-restart').hidden=!!stop;
+  $('#mission-save').textContent=storageAvailable?'进度保存在当前浏览器':'进度暂存于本次页面';
+  $('#mission-prompt').hidden=!canRecord||dialog.open;$('#mission-prompt').textContent=stop?`按 E · 记录${stop.title}`:'';
+}
 
 function notify(message: string) {
   const element = $('#toast'); element.textContent = message; element.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { element.hidden = true; }, 3500);
 }
 function setMode(mode: CityMode) { view?.setMode(mode); canvas.focus(); updateHud(); }
-function toggleLighting(){if(!view)return;view.setLighting(view.getState().lighting==='day'?'dusk':'day');if(view.getState().mode==='drive')canvas.focus({preventScroll:true});updateHud();}
+function toggleLighting(){if(!view)return;view.setLighting(view.getState().lighting==='day'?'dusk':'day');if(view.getState().mode!=='observe')canvas.focus({preventScroll:true});updateHud();}
 function focus(x: number, z: number, radius = 1050) { view?.focus(x, z, radius); search.value = ''; results.hidden = true; updateHud(); }
 function validateData(value: unknown): asserts value is CityData {
   const data = value as CityData;
@@ -67,7 +115,7 @@ function validateData(value: unknown): asserts value is CityData {
   if (!data.meta.heightSources || typeof data.meta.heightSources !== 'object') throw new Error('城市数据缺少高度来源统计。');
   if (!Array.isArray(data.meta.limitations) || !Array.isArray(data.meta.originWgs84)) throw new Error('城市数据缺少坐标和处理说明。');
   const b = data.meta.bounds;
-  if (!b || ![b.minX,b.maxX,b.minZ,b.maxZ,data.spawn.x,data.spawn.z].every(Number.isFinite) || b.minX >= b.maxX || b.minZ >= b.maxZ) throw new Error('城市坐标范围无效。');
+  if (!b || ![b.minX,b.maxX,b.minZ,b.maxZ,data.spawn.x,data.spawn.z,data.spawn.yaw].every(Number.isFinite) || b.minX >= b.maxX || b.minZ >= b.maxZ) throw new Error('城市坐标范围无效。');
 }
 function mapTransform() {
   if (!city) throw new Error('地图尚未载入');
@@ -94,6 +142,9 @@ function drawMap() {
   if (!city || !view) return;
   const context=miniMap.getContext('2d')!; context.drawImage(mapBase,0,0);
   const state=view.getState();const[x,y]=mapTransform().point([state.x,state.z]);
+  if(state.controlMode==='walk'){const[cx,cy]=mapTransform().point([state.vehiclePosition.x,state.vehiclePosition.z]);context.fillStyle='#e5ece5';context.fillRect(cx-2,cy-2,4,4);}
+  const stop=explorationPlan&&explorationProgress?.started?currentStop(explorationPlan,explorationProgress):null;
+  if(stop){const[tx,ty]=mapTransform().point([stop.x,stop.z]);context.strokeStyle='#f0ca79';context.lineWidth=2;context.beginPath();context.arc(tx,ty,6,0,Math.PI*2);context.stroke();}
   context.save();context.translate(x,y);context.rotate(state.yaw);context.fillStyle='#f3aa76';context.beginPath();context.moveTo(0,-6);context.lineTo(4,4);context.lineTo(0,2);context.lineTo(-4,4);context.closePath();context.fill();context.restore();
 }
 function fillDetails() {
@@ -101,7 +152,7 @@ function fillDetails() {
   const details = $('#source-details'); details.replaceChildren();
   for (const [label,value] of [ ['数据源',city.meta.source.attribution],['快照',city.meta.source.snapshot],['建筑高度来源',Object.entries(city.meta.heightSources).map(([key,n])=>`${({osm_height:'OSM 高度',levels_estimate:'楼层推算',type_estimate:'类型估算'} as Record<string,string>)[key]??key} ${n.toLocaleString('zh-CN')}`).join(' / ')],['坐标','EPSG:32651 · 原点 '+city.meta.originWgs84.join(', ')],['SHA256',city.meta.source.sha256] ]) { const row=document.createElement('div');const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=value;row.append(dt,dd);details.append(row); }
   const limitations=$('#limitations');limitations.replaceChildren();
-  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','驾驶采用简化的二维碰撞；当前没有车流、人群和任务系统。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
+  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','人物为原创轻量模型，采用简化步态与平面碰撞；沿江视点属于游戏任务，不是实测设施。当前尚无车流和环境人群。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
   for(const text of notes){const li=document.createElement('li');li.textContent=text;limitations.append(li);}
 }
 function makePlaceButton(item: {name:string;x:number;z:number;kind?:string}) {
@@ -118,13 +169,14 @@ function populatePlaces() {
   if(!chosen.length){const note=document.createElement('p');note.className='muted';note.textContent='可搜索道路名称，或点击概览地图定位。';list.append(note);}
 }
 function updateHud() {
-  if(!view)return;const state=view.getState();const driving=state.mode==='drive';
-  $('#observe-mode').setAttribute('aria-pressed',String(!driving));$('#drive-mode').setAttribute('aria-pressed',String(driving));
-  $('.speed-card').hidden=!driving;$('#speed-value').textContent=Math.round(Math.abs(state.speed)*3.6).toString();$('#view-label').textContent=driving?'驾驶模式':'城市浏览';
-  $('#road-name').textContent=(driving?state.roadName:state.viewName)||'黄浦江核心两岸';$('#control-help').textContent=driving?'WASD / 方向键驾驶 · 空格刹车 · R 归位 · L 光照 · C 浏览':'拖拽旋转 · 滚轮缩放 · 点击地图定位 · L 光照 · C 驾驶';
+  if(!view)return;const state=view.getState();const driving=state.mode==='drive',walking=state.mode==='walk';
+  $('#observe-mode').setAttribute('aria-pressed',String(state.mode==='observe'));$('#drive-mode').setAttribute('aria-pressed',String(driving));$('#walk-mode').setAttribute('aria-pressed',String(walking));
+  $('.speed-card').hidden=!driving;$('.walking-card').hidden=!walking;$('#speed-value').textContent=Math.round(Math.abs(state.speed)*3.6).toString();$('#view-label').textContent=driving?'驾驶模式':walking?'步行探索':'城市浏览';
+  $('#vehicle-action-label').textContent=state.controlMode==='drive'?'下车步行':'上车驾驶';$('#walking-status').textContent=state.speed>3?'沿江奔跑':state.speed>.1?'步行探索':'驻足片刻';$('#vehicle-distance').textContent=state.interaction.canEnter?'按 F 上车':`车辆 ${Math.round(state.interaction.vehicleDistance)} 米`;
+  $('#road-name').textContent=(state.mode!=='observe'?state.roadName:state.viewName)||'黄浦江核心两岸';$('#control-help').textContent=driving?'WASD 驾驶 · 空格刹车 · F 下车 · R 归位 · L 光照':walking?'WASD 步行 · Shift 跑步 · 拖拽视角 · F 上车 · E 记录':'拖拽旋转 · 滚轮缩放 · 点击地图定位 · L 光照 · C 返回操控';
   $('#lighting-label').textContent=state.lighting==='day'?'切换黄昏':'切换白天';$('#lighting-button').dataset.mode=state.lighting;
   if(state.ready){loading.hidden=true;$('#world-status').textContent=`上海 · 地标 ${state.landmarks.loaded}/4 · ${state.lighting==='day'?'白天':'黄昏'}`;}
-  drawMap();
+  drawMap();updateExploration();
 }
 async function boot() {
   const current=++generation;abort?.abort();abort=new AbortController();view?.dispose();view=null;city=null;loading.hidden=false;retry.hidden=true;
@@ -133,24 +185,30 @@ async function boot() {
     const response=await fetch('/city/shanghai.json',{signal:abort.signal,cache:'no-cache'});if(!response.ok)throw new Error('地图文件尚未生成。请先运行 prepare-city.cmd。');
     const data:unknown=await response.json();validateData(data);if(current!==generation)return;city=data;
     $('#building-count').textContent=city.buildings.length.toLocaleString('zh-CN');$('#road-count').textContent=city.roads.length.toLocaleString('zh-CN');$('#water-count').textContent=city.water.length.toLocaleString('zh-CN');
-    $('#loading-message').textContent='正在组装城市、参考地标与沿江街景…';const created=await createCityScene(canvas,data,abort.signal);if(current!==generation){created.dispose();return;}view=created;
-    makeMap();populatePlaces();fillDetails();search.disabled=false;for(const id of ['#observe-mode','#drive-mode','#overview-button','#reset-button','#lighting-button'])$<HTMLButtonElement>(id).disabled=false;
+    $('#loading-message').textContent='正在组装城市、人物与沿江探索…';const created=await createCityScene(canvas,data,abort.signal,notify);if(current!==generation){created.dispose();return;}view=created;
+    initialiseExploration();makeMap();populatePlaces();fillDetails();search.disabled=false;for(const id of ['#observe-mode','#drive-mode','#walk-mode','#overview-button','#reset-button','#lighting-button','#vehicle-action'])$<HTMLButtonElement>(id).disabled=false;
     updateHud();
-  }catch(error){if(current!==generation||(error instanceof DOMException&&error.name==='AbortError'))return;view?.dispose();view=null;city=null;search.disabled=true;for(const id of ['#observe-mode','#drive-mode','#overview-button','#reset-button','#lighting-button'])$<HTMLButtonElement>(id).disabled=true;loading.hidden=false;loading.classList.add('failed');$('#loading-title').textContent='上海地图暂时未能展开';$('#loading-message').textContent=error instanceof Error?error.message:String(error);retry.hidden=false;console.error(error);}
+  }catch(error){if(current!==generation||(error instanceof DOMException&&error.name==='AbortError'))return;view?.dispose();view=null;city=null;explorationPlan=null;explorationProgress=null;search.disabled=true;for(const id of ['#observe-mode','#drive-mode','#walk-mode','#overview-button','#reset-button','#lighting-button','#vehicle-action','#mission-start','#mission-focus','#mission-interact'])$<HTMLButtonElement>(id).disabled=true;loading.hidden=false;loading.classList.add('failed');$('#loading-title').textContent='上海地图暂时未能展开';$('#loading-message').textContent=error instanceof Error?error.message:String(error);retry.hidden=false;console.error(error);}
 }
 const listeners: Array<()=>void>=[];
 function listen<T extends EventTarget>(target:T,type:string,listener:EventListener){target.addEventListener(type,listener);listeners.push(()=>target.removeEventListener(type,listener));}
 listen($('#observe-mode'),'click',()=>setMode('observe'));
 listen($('#drive-mode'),'click',()=>setMode('drive'));
+listen($('#walk-mode'),'click',()=>setMode('walk'));
+listen($('#vehicle-action'),'click',()=>{view?.toggleVehicle();canvas.focus();updateHud();});
+listen($('#mission-start'),'click',beginExploration);
+listen($('#mission-interact'),'click',()=>{recordExploration();canvas.focus();});
+listen($('#mission-focus'),'click',()=>{if(explorationPlan&&explorationProgress){const stop=currentStop(explorationPlan,explorationProgress);if(stop)focus(stop.x,stop.z,130);}});
+listen($('#mission-restart'),'click',()=>{if(explorationPlan){explorationProgress=freshExploration(explorationPlan);saveExploration();refreshDestination();updateExploration();}});
 listen($('#lighting-button'),'click',toggleLighting);
 listen($('#overview-button'),'click',()=>{if(city){const b=city.meta.bounds;focus((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2,Math.max(b.maxX-b.minX,b.maxZ-b.minZ)*.85);}});
-listen($('#reset-button'),'click',()=>{view?.resetVehicle();notify('车辆已回到起始道路');canvas.focus();});
+listen($('#reset-button'),'click',()=>{view?.resetVehicle();notify('已回到起始道路，探索记录保留');canvas.focus();});
 listen($('#details-button'),'click',()=>{view?.setMode('observe');updateHud();dialog.showModal();});listen($('#close-dialog'),'click',()=>dialog.close());listen(retry,'click',()=>void boot());
 listen(search,'input',()=>{const query=search.value.trim().toLocaleLowerCase();results.replaceChildren();results.hidden=!query;if(!query)return;const matches=searchItems.filter(p=>p.name.toLocaleLowerCase().includes(query)).slice(0,10);for(const item of matches)results.append(makePlaceButton(item));if(!matches.length){const p=document.createElement('p');p.textContent='当前数据中没有这个名称，可尝试道路名称。';results.append(p);}});
 listen(miniMap,'click',event=>{if(!city)return;const e=event as MouseEvent;const rect=miniMap.getBoundingClientRect();const px=(e.clientX-rect.left)/rect.width*miniMap.width,py=(e.clientY-rect.top)/rect.height*miniMap.height;const t=mapTransform();focus(t.bounds.minX+(px-t.offsetX)/t.scale,t.bounds.maxZ-(py-t.offsetY)/t.scale,1600);});
-listen(window,'keydown',event=>{const e=event as KeyboardEvent;if(e.repeat||dialog.open||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]')))return;if(e.code==='KeyC'){e.preventDefault();setMode(view?.getState().mode==='drive'?'observe':'drive');}if(e.code==='KeyL'){e.preventDefault();toggleLighting();}});
+listen(window,'keydown',event=>{const e=event as KeyboardEvent;if(e.repeat||dialog.open||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]')))return;if(e.code==='KeyC'){e.preventDefault();const state=view?.getState();if(state)setMode(state.mode==='observe'?state.controlMode:'observe');}if(e.code==='KeyL'){e.preventDefault();toggleLighting();}if(e.code==='KeyE'){e.preventDefault();recordExploration();}});
 const timer=setInterval(updateHud,100);
-Object.defineProperty(window,'__GTA_SH__',{configurable:true,value:{get ready(){return view?.getState().ready??false;},get state(){return view?.getState()??null;},get counts(){return city?.meta.counts??null;},get source(){return city?.meta.source??null;},get spawn(){return city?.spawn??null;},setMode,reset(){view?.resetVehicle();}}});
+Object.defineProperty(window,'__GTA_SH__',{configurable:true,value:{get ready(){return view?.getState().ready??false;},get state(){return view?.getState()??null;},get counts(){return city?.meta.counts??null;},get source(){return city?.meta.source??null;},get spawn(){return city?.spawn??null;},get exploration(){return {plan:explorationPlan,progress:explorationProgress,next:explorationPlan&&explorationProgress?currentStop(explorationPlan,explorationProgress):null,storageAvailable,storageKey:SAVE_KEY};},setMode,reset(){view?.resetVehicle();}}});
 const cleanup=()=>{generation++;abort?.abort();view?.dispose();clearInterval(timer);clearTimeout(toastTimer);listeners.forEach(remove=>remove());delete(window as Window&{__GTA_SH__?:unknown}).__GTA_SH__;};
 window.addEventListener('beforeunload',cleanup,{once:true});if(import.meta.hot)import.meta.hot.dispose(()=>{window.removeEventListener('beforeunload',cleanup);cleanup();});
 void boot();
