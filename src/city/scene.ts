@@ -1,69 +1,45 @@
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Engine } from '@babylonjs/core/Engines/engine';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3, Color4 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { buildCityGeometry } from './geometry.ts';
-import type { GeometryKind } from './geometry.ts';
 import { createCityCollision, createVehicle, stepVehicle } from './driving.ts';
 import type { CityData } from './types.ts';
+import {createCityLook,type CityLook,type LightingMode} from './look.ts';
+import {createCityVehicle,type VehicleVisual} from './vehicle-visual.ts';
+import {createStreetDetails,type StreetDetails} from './street-details.ts';
+import {loadLandmarkAssets,type LandmarkAssets} from './landmarks.ts';
 
 export type CityMode = 'observe' | 'drive';
 export interface CityView {
   setMode(mode: CityMode): void;
+  setLighting(mode: LightingMode): void;
   focus(x: number, z: number, radius?: number): void;
   resetVehicle(): void;
-  getState(): { mode: CityMode; x: number; z: number; yaw: number; speed: number; roadName: string; ready: boolean };
+  getState(): { mode: CityMode; x: number; z: number; yaw: number; speed: number; roadName: string; viewName:string; ready: boolean; lighting:LightingMode; landmarks:{loaded:number;total:number;failed:string[];replacedWhiteboxes:number;ids:string[];bounds:LandmarkAssets['worldBounds']};streets:StreetDetails['stats'];vehicle:VehicleVisual['stats'];render:{meshes:number;lights:number;materials:number;textures:number} };
   dispose(): void;
 }
 const CONTROL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyR']);
 const typingTarget = (target: EventTarget | null) => target instanceof Element && !!target.closest('input,textarea,select,button,a,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');
 
-export function createCityScene(canvas: HTMLCanvasElement, data: CityData): CityView {
+export async function createCityScene(canvas: HTMLCanvasElement, data: CityData, signal?:AbortSignal): Promise<CityView> {
   canvas.dataset.engineReady = 'false';
   if (!Engine.IsSupported) throw new Error('当前浏览器不支持 WebGL。');
   const engine = new Engine(canvas, true, { stencil: true, powerPreference: 'high-performance' }, false);
   let scene: Scene | undefined;
+  let look:CityLook|undefined,assets:LandmarkAssets|undefined,streets:StreetDetails|undefined,visual:VehicleVisual|undefined;
   let removeListeners = () => {};
   try {
     scene = new Scene(engine);
     const cityScene = scene;
-    scene.clearColor = Color4.FromHexString('#DDE6E8FF');
-    scene.ambientColor = new Color3(0.12, 0.12, 0.12);
-    scene.fogMode = Scene.FOGMODE_EXP2;
-    scene.fogDensity = 0.000027;
-    scene.fogColor = Color3.FromHexString('#DDE6E8');
-    const ambient = new HemisphericLight('sky-light', new Vector3(0, 1, 0), scene);
-    ambient.intensity = 0.5;
-    ambient.groundColor = Color3.FromHexString('#7F898A');
-    const sun = new DirectionalLight('daylight', new Vector3(-0.6, -1, 0.35), scene);
-    sun.intensity = 0.48;
-    sun.diffuse = new Color3(1, 0.97, 0.9);
-    const material = (name: string, hex: string) => {
-      const result = new StandardMaterial(name, cityScene);
-      result.diffuseColor = Color3.FromHexString(hex);
-      result.specularColor = Color3.Black();
-      result.backFaceCulling = false;
-      result.useLogarithmicDepth = true;
-      result.freeze();
-      return result;
-    };
-    const materials: Record<GeometryKind, StandardMaterial> = {
-      building: material('building-whitebox', '#BDC2BC'),
-      land: material('neutral-ground', '#77847F'),
-      water: material('river-water', '#326F7B'),
-      green: material('green-space', '#648368'),
-      road: material('road-ribbons', '#3B4548'),
-      bridge: material('schematic-bridges', '#56656B'),
-    };
+    const cityLook=createCityLook(scene);look=cityLook;
+    const landmarkAssets=await loadLandmarkAssets(scene,data,material=>cityLook.applyImportedMaterial(material),signal);assets=landmarkAssets;
+    if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    const materials=cityLook.materials;
     const bounds = data.meta.bounds;
     const spanX = bounds.maxX - bounds.minX, spanZ = bounds.maxZ - bounds.minZ;
     const span = Math.max(spanX, spanZ);
@@ -76,12 +52,13 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
       ground.isPickable = false;
       ground.freezeWorldMatrix();
     }
-    for (const tile of buildCityGeometry(data)) {
+    for (const tile of buildCityGeometry(landmarkAssets.renderData)) {
       const mesh = new Mesh(tile.key, scene);
       const vertices = new VertexData();
       vertices.positions = tile.positions;
       vertices.normals = tile.normals;
       vertices.indices = tile.indices;
+      vertices.uvs=tile.uvs;
       vertices.applyToMesh(mesh, false);
       mesh.position.set(tile.x, 0, tile.z);
       mesh.material = materials[tile.kind];
@@ -89,8 +66,8 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
       mesh.freezeWorldMatrix();
     }
 
-    const center = new Vector3((bounds.minX + bounds.maxX) / 2, 0, (bounds.minZ + bounds.maxZ) / 2);
-    const observe = new ArcRotateCamera('city-observer', -Math.PI * 0.62, 0.67, Math.max(3000, span * 0.92), center, scene);
+    const center = new Vector3(950,180,900);
+    const observe = new ArcRotateCamera('city-observer', -2.5, 1.02, 2500, center, scene);
     observe.fov = 0.88;
     observe.lowerRadiusLimit = 12;
     observe.upperRadiusLimit = Math.max(24000, span * 3);
@@ -110,26 +87,14 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
     chase.fov = 0.9;
     scene.activeCamera = observe;
 
-    const car = new TransformNode('placeholder-car', scene);
-    const orange = material('placeholder-orange', '#E28A43');
-    const dark = material('placeholder-dark', '#384950');
-    const part = (name: string, size: { width: number; height: number; depth: number }, x: number, y: number, z: number, mat: StandardMaterial) => {
-      const mesh = MeshBuilder.CreateBox(name, size, cityScene);
-      mesh.parent = car;
-      mesh.position.set(x, y, z);
-      mesh.material = mat;
-      mesh.isPickable = false;
-    };
-    part('car-body', { width: 1.8, height: 0.75, depth: 4.2 }, 0, 0.7, 0, orange);
-    part('car-cabin', { width: 1.55, height: 0.65, depth: 1.95 }, 0, 1.37, -0.2, dark);
-    part('car-front-mark', { width: 1.3, height: 0.12, depth: 0.06 }, 0, 0.95, 2.13, material('car-lamps', '#F0E4BC'));
-    for (const x of [-0.92, 0.92]) for (const z of [-1.32, 1.32]) part('car-wheel', { width: 0.3, height: 0.63, depth: 0.65 }, x, 0.39, z, dark);
-
     const collision = createCityCollision(data);
+    const streetDetails=createStreetDetails(scene,data,collision);streets=streetDetails;
+    const vehicleVisual=createCityVehicle(scene);visual=vehicleVisual;const car=vehicleVisual.root;
     let vehicle = createVehicle(data.spawn);
     let mode: CityMode = 'observe', ready = false, disposed = false;
     const keys = new Set<string>();
     let roadName = data.roads.find(road => road.id === data.spawn.roadId)?.name || '未命名道路';
+    let viewName='陆家嘴天际线';
     let nextRoadCheck = 0;
     const chasePosition = new Vector3(), chaseTarget = new Vector3();
     const updateCar = () => { car.position.set(vehicle.x, 0.1, vehicle.z); car.rotation.y = vehicle.yaw; };
@@ -145,6 +110,7 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
     const resetVehicle = () => {
       if (disposed) return;
       vehicle = createVehicle(data.spawn); keys.clear(); updateCar(); updateCamera(0, true); nextRoadCheck = 0;
+      vehicleVisual.update(0,0);
       roadName = data.roads.find(road => road.id === data.spawn.roadId)?.name || '未命名道路';
     };
     const setMode = (next: CityMode) => {
@@ -156,6 +122,7 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
       }
       else {
         observe.setTarget(new Vector3(vehicle.x, 20, vehicle.z)); observe.radius = 850;
+        viewName=roadName+'周边';
         cityScene.activeCamera = observe; observe.attachControl(canvas, true);
       }
     };
@@ -190,31 +157,39 @@ export function createCityScene(canvas: HTMLCanvasElement, data: CityData): City
       const dt = Math.min(engine.getDeltaTime() / 1000, 0.1);
       if (mode === 'drive') {
         const pressed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0;
-        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, collision.blocked);
+        const before=vehicle;
+        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, (x,z)=>collision.blocked(x,z)||streetDetails.blocked(x,z));
+        vehicleVisual.update((vehicle.distance-before.distance)*Math.sign(vehicle.speed||before.speed),vehicle.speed);
         updateCar(); updateCamera(dt);
       }
+      streetDetails.update(mode==='drive'?vehicle:{x:observe.target.x,z:observe.target.z},cityLook.getMode());
       nextRoadCheck -= dt;
       if (nextRoadCheck <= 0) { roadName = collision.nearestRoad(vehicle.x, vehicle.z)?.road.name || '未命名道路'; nextRoadCheck = 0.25; }
       cityScene.render();
     });
     return {
       setMode, resetVehicle,
+      setLighting(next){if(!disposed){cityLook.setMode(next);vehicleVisual.setMode(next);streetDetails.update(mode==='drive'?vehicle:{x:observe.target.x,z:observe.target.z},next);}},
       focus(x, z, radius = 1000) {
         if (disposed || !Number.isFinite(x) || !Number.isFinite(z)) return;
         setMode('observe');
-        observe.setTarget(new Vector3(x, 45, z));
-        observe.radius = Math.max(30, Math.min(observe.upperRadiusLimit!, Number.isFinite(radius) ? radius : 1000));
-        observe.beta = 0.85;
+        const landmark=landmarkAssets.loaded.find(model=>Math.hypot(model.anchor.x-x,model.anchor.z-z)<100);
+        const named=[...data.landmarks].sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
+        viewName=named&&Math.hypot(named.x-x,named.z-z)<160?named.name:'黄浦江两岸';
+        observe.setTarget(new Vector3(landmark?.anchor.x??x,landmark?.view.targetHeight??45,landmark?.anchor.z??z));
+        if(landmark?.view.alpha!==undefined)observe.alpha=landmark.view.alpha;
+        observe.radius = Math.max(30, Math.min(observe.upperRadiusLimit!,landmark?.view.radius??(Number.isFinite(radius)?radius:1000)));
+        observe.beta = landmark?1.02:.85;
       },
-      getState: () => ({ mode, x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, speed: vehicle.speed, roadName, ready: ready && !disposed }),
+      getState: () => ({ mode, x: vehicle.x, z: vehicle.z, yaw: vehicle.yaw, speed: vehicle.speed, roadName,viewName, ready: ready && !disposed,lighting:cityLook.getMode(),landmarks:{loaded:landmarkAssets.loaded.length,total:4,failed:[...landmarkAssets.failed],replacedWhiteboxes:landmarkAssets.excludedIds.size,ids:landmarkAssets.loaded.map(model=>model.id),bounds:landmarkAssets.worldBounds},streets:streetDetails.stats,vehicle:vehicleVisual.stats,render:{meshes:cityScene.meshes.length,lights:cityScene.lights.length,materials:cityScene.materials.length,textures:cityScene.textures.length} }),
       dispose() {
         if (disposed) return;
         disposed = true; ready = false; canvas.dataset.engineReady = 'false';
-        removeListeners(); engine.stopRenderLoop(); observe.detachControl(); cityScene.dispose(); engine.dispose();
+        removeListeners(); engine.stopRenderLoop(); observe.detachControl();streetDetails.dispose();vehicleVisual.dispose();landmarkAssets.dispose();cityLook.dispose();cityScene.dispose(); engine.dispose();
       },
     };
   } catch (error) {
-    removeListeners(); scene?.dispose(); engine.dispose();
+    removeListeners();streets?.dispose();visual?.dispose();assets?.dispose();look?.dispose();scene?.dispose(); engine.dispose();
     throw error;
   }
 }

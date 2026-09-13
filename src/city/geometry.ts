@@ -3,7 +3,7 @@ import type { CityData, Point2 } from './types.ts';
 export type GeometryKind = 'building' | 'land' | 'water' | 'green' | 'road' | 'bridge';
 export interface GeometryTile {
   key: string; kind: GeometryKind; x: number; z: number;
-  positions: number[]; normals: number[]; indices: number[];
+  positions: number[]; normals: number[]; indices: number[]; uvs: number[];
 }
 const TILE_SIZE = 512;
 
@@ -15,7 +15,7 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
     const key = `${kind}_${ix}_${iz}`;
     let tile = tiles.get(key);
     if (!tile) {
-      tile = { key, kind, x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [] };
+      tile = { key, kind, x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [], uvs: [] };
       tiles.set(key, tile);
     }
     return tile;
@@ -29,6 +29,7 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
     for (const p of cross > 0 ? [a, c, b] : [a, b, c]) {
       tile.positions.push(p[0] - tile.x, y, p[1] - tile.z);
       tile.normals.push(0, 1, 0);
+      tile.uvs.push(0,0);
     }
     tile.indices.push(offset, offset + 1, offset + 2);
   };
@@ -54,6 +55,7 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
           b[0] - tile.x, building.height, b[1] - tile.z,
           a[0] - tile.x, building.height, a[1] - tile.z);
         for (let n = 0; n < 4; n++) tile.normals.push(nx, 0, nz);
+        tile.uvs.push(0,building.minHeight/3.4,length/4,building.minHeight/3.4,length/4,building.height/3.4,0,building.height/3.4);
         const order = outwardRight ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
         for (const index of order) tile.indices.push(offset + index);
       }

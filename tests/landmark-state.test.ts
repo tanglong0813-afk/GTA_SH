@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import type {CityData} from '../src/city/types.ts';
+import {selectLandmarkReplacements,validateLandmarkManifest,type LandmarkManifest} from '../src/city/landmark-state.ts';
+
+function fixture() {
+  const data: CityData={schemaVersion:1,meta:{id:'sh',name:'Shanghai',bboxWgs84:[121.46,31.2,121.535,31.26],originWgs84:[121.49,31.23],projection:'EPSG:32651',units:'metres',bounds:{minX:-1000,maxX:1000,minZ:-1000,maxZ:1000},source:{url:'https://example.org/source',sha256:'a'.repeat(64),snapshot:'2026-09-11',attribution:'OSM',license:'ODbL'},counts:{roads:0,buildings:2,water:0,green:0},heightSources:{osm_height:2},limitations:[]},roads:[],water:[],green:[],landmarks:[{id:'way/tower',name:'Tower',x:0,z:0}],spawn:{x:0,z:0,yaw:0,roadId:'road'},buildings:['base','neighbour'].map(id=>({id,name:id,kind:'office',rings:[[[0,0],[10,0],[10,10],[0,10],[0,0]]],roof:[],height:20,minHeight:0,heightSource:'osm_height'}))};
+  const manifest:LandmarkManifest={schemaVersion:1,citySourceSha256:data.meta.source.sha256,originWgs84:data.meta.originWgs84,bboxWgs84:data.meta.bboxWgs84,projection:data.meta.projection,assetBase:'/landmarks/releases/test123/',models:[{id:'oriental-pearl',name:'Tower',osmId:'way/tower',file:'oriental-pearl.glb',anchor:{x:0,z:0},rotationY:0,heightMetres:468,width:75,depth:75,bytes:1024,sha256:'b'.repeat(64),triangles:100,meshes:2,baseBuildingIds:['base'],view:{radius:1000,targetHeight:200},references:['https://example.org/reference'],limitations:['estimated detail']}]};
+  return {data,manifest};
+}
+test('valid source-bound manifest is accepted',()=>{const {data,manifest}=fixture();assert.equal(validateLandmarkManifest(manifest,data),manifest);});
+test('a source snapshot mismatch rejects replacement metadata',()=>{const {data,manifest}=fixture();manifest.citySourceSha256='c'.repeat(64);assert.throws(()=>validateLandmarkManifest(manifest,data),/snapshot|source/i);});
+test('coordinate mismatch rejects otherwise matching building IDs',()=>{const {data,manifest}=fixture();manifest.originWgs84=[121,31];assert.throws(()=>validateLandmarkManifest(manifest,data),/coordinate|origin/i);});
+test('unknown whitebox identifiers cannot erase arbitrary geometry',()=>{const {data,manifest}=fixture();manifest.models[0].baseBuildingIds=['missing'];assert.throws(()=>validateLandmarkManifest(manifest,data),/building|exclusion/i);});
+test('duplicate exclusion ownership is rejected',()=>{const {data,manifest}=fixture();manifest.models.push({...manifest.models[0],id:'jin-mao',file:'jin-mao.glb'});assert.throws(()=>validateLandmarkManifest(manifest,data),/duplicate|overlap/i);});
+test('asset URLs cannot escape the local landmark directory',()=>{const {data,manifest}=fixture();manifest.models[0].file='../other.glb';assert.throws(()=>validateLandmarkManifest(manifest,data),/file|path/i);});
+test('invalid asset bounds or integrity metadata is rejected',()=>{const {data,manifest}=fixture();manifest.models[0].sha256='not-a-hash';assert.throws(()=>validateLandmarkManifest(manifest,data),/integrity|hash/i);});
+test('failed asset loading retains every whitebox',()=>{const {data,manifest}=fixture();const result=selectLandmarkReplacements(data,manifest,new Set());assert.deepEqual(result.renderData.buildings,data.buildings);assert.equal(result.excludedIds.size,0);});
+test('only successfully loaded models replace their own whitebox',()=>{const {data,manifest}=fixture();const result=selectLandmarkReplacements(data,manifest,new Set(['oriental-pearl']));assert.deepEqual(result.renderData.buildings.map(b=>b.id),['neighbour']);assert.deepEqual([...result.excludedIds],['base']);assert.equal(result.renderData.meta,data.meta);assert.equal(result.renderData.water,data.water);assert.equal(data.buildings.length,2);});
+test('unknown loaded asset IDs do not remove base buildings',()=>{const {data,manifest}=fixture();assert.equal(selectLandmarkReplacements(data,manifest,new Set(['not-listed'])).excludedIds.size,0);});

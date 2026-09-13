@@ -8,7 +8,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/city-foundation');await mkdir(output,{recursive:true});
+const output=resolve(root,'artifacts/v03');await mkdir(output,{recursive:true});
 const server=await createServer({root,server:{host:'127.0.0.1',port:0,strictPort:true},clearScreen:false});
 let browser;
 try{
@@ -27,7 +27,19 @@ try{
   console.log('City ready:',JSON.stringify(baseline.counts));
   assert(baseline.counts.roads>0&&baseline.counts.buildings>0&&baseline.counts.water>0);
   assert.match(baseline.source.sha256,/^[a-f0-9]{64}$/i);assert.equal(baseline.state.mode,'observe');
-  await page.screenshot({path:resolve(output,'shanghai-overview.png'),fullPage:true});
+  console.log('Landmarks:',JSON.stringify(baseline.state.landmarks));
+  assert.equal(baseline.state.landmarks.loaded,4);assert.equal(baseline.state.landmarks.replacedWhiteboxes,82);
+  assert(baseline.state.streets.markedRoads>0&&baseline.state.streets.visibleLamps<=96);
+  const manifest=JSON.parse(await readFile(resolve(root,'public/landmarks/manifest.json'),'utf8'));
+  for(const bounds of baseline.state.landmarks.bounds){const model=manifest.models.find(m=>m.id===bounds.id);assert(Math.abs(bounds.min[1])<.25);assert(Math.abs(bounds.max[1]-model.heightMetres)<.5);}
+  await page.waitForTimeout(500);
+  await page.screenshot({path:resolve(output,'shanghai-skyline-day.png'),fullPage:true});
+  await page.locator('#lighting-button').click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.lighting),'dusk');await page.waitForTimeout(500);
+  await page.screenshot({path:resolve(output,'shanghai-skyline-dusk.png'),fullPage:true});
+  const resourcesBefore=await page.evaluate(()=>window.__GTA_SH__.state.render);
+  for(let i=0;i<6;i++){await page.keyboard.press('l');await page.waitForTimeout(80);}
+  const resourcesAfter=await page.evaluate(()=>window.__GTA_SH__.state.render);assert.equal(resourcesAfter.lights,2);assert.equal(resourcesAfter.materials,resourcesBefore.materials);assert.equal(resourcesAfter.meshes,resourcesBefore.meshes);
+  await page.keyboard.press('l');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.lighting),'day');
   await page.getByRole('button',{name:'开始驾驶',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'drive');
   await page.keyboard.down('w');await page.waitForTimeout(1800);await page.keyboard.up('w');
@@ -36,12 +48,14 @@ try{
   assert(distance>.5,`Vehicle did not move from safe spawn: ${distance}m`);
   await page.keyboard.down('Space');await page.waitForTimeout(1000);await page.keyboard.up('Space');
   const braked=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.abs(braked.speed)<Math.abs(moved.speed)+.01);
-  await page.screenshot({path:resolve(output,'shanghai-driving.png'),fullPage:true});
+  await page.screenshot({path:resolve(output,'shanghai-driving-day.png'),fullPage:true});
+  await page.locator('#lighting-button').click();await page.waitForTimeout(300);await page.screenshot({path:resolve(output,'shanghai-driving-dusk.png'),fullPage:true});
+  await page.keyboard.down('w');await page.waitForTimeout(400);await page.keyboard.up('w');assert(Math.abs((await page.evaluate(()=>window.__GTA_SH__.state)).speed)>0,'Driving input resumes after clicking the lighting button');
   await page.keyboard.press('r');await page.waitForTimeout(200);
   const reset=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.hypot(reset.x-baseline.spawn.x,reset.z-baseline.spawn.z)<.01);assert.equal(reset.speed,0);
   await page.keyboard.press('c');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');
   const places=page.locator('#places .place-button');const placeCount=await places.count();
-  if(placeCount){await places.first().click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');await page.screenshot({path:resolve(output,'shanghai-landmark-whitebox.png'),fullPage:true});}
+  if(placeCount){await places.first().click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-dusk.png'),fullPage:true});await page.keyboard.press('l');await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-day.png'),fullPage:true});}
   await page.locator('#place-search').fill('路');await page.locator('#search-results').waitFor({state:'visible'});
   const queryMatches=await page.locator('#search-results .place-button').count();assert(queryMatches>0,'OSM road-name search should return results');
   await page.locator('#search-results .place-button').first().click();
@@ -50,6 +64,12 @@ try{
   const beforeResize=await page.locator('#render-canvas').boundingBox();await page.setViewportSize({width:1100,height:780});await page.waitForTimeout(250);
   const afterResize=await page.locator('#render-canvas').boundingBox();assert(afterResize.width>0&&afterResize.width!==beforeResize.width);
   assert.deepEqual(errors,[]);
+  console.log('Checking individual landmark fallback...');
+  const pearl=manifest.models.find(model=>model.id==='oriental-pearl');
+  await page.route('**/oriental-pearl.glb',route=>route.fulfill({status:200,contentType:'model/gltf-binary',body:Buffer.alloc(pearl.bytes)}));
+  await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
+  const fallback=await page.evaluate(()=>window.__GTA_SH__.state.landmarks);assert.equal(fallback.loaded,3);assert(fallback.failed.includes('oriental-pearl'));assert.equal(fallback.replacedWhiteboxes,82-pearl.baseBuildingIds.length);
+  await page.unroute('**/oriental-pearl.glb');assert.deepEqual(errors,[]);
   console.log('Checking failed-load recovery...');
   const malformed=JSON.parse(await readFile(resolve(root,'public/city/shanghai.json'),'utf8'));delete malformed.meta.heightSources;
   await page.route('**/city/shanghai.json',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(malformed)}));
@@ -58,6 +78,7 @@ try{
   assert(errors.length>0&&errors.every(message=>message.includes('高度来源')),'Only the deliberately malformed data should produce a validation error');errors.length=0;
   await page.unroute('**/city/shanghai.json');await page.locator('#retry-button').click();await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
   assert.deepEqual(errors,[]);
-  const result={status:'passed',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city loaded','WebGL rendered','drive/observe switching','W acceleration','Space brake','R reset','OSM landmark focus','road-name search','source dialog','resize','load failure stays visible and retry recovers','no unexpected browser errors'],limitations:['Whitebox only; screenshot and controls check is not a fidelity or performance benchmark.']};
+  assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.landmarks.loaded),4);
+  const result={status:'passed',version:'0.3.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city loaded','four reference landmarks at correct heights','only loaded replacements excluded','individual corrupt GLB preserves its whitebox','day/dusk toggle without material or light growth','drive/observe switching','W acceleration','Space brake','R reset','driving works after lighting button','OSM landmark focus','road-name search','source dialog','resize','load failure stays visible and retry recovers','no unexpected browser errors'],limitations:['Reference reconstructions and procedural streets; not survey/BIM or a fidelity/performance benchmark.']};
   await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

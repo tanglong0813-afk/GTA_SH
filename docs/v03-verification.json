@@ -1,0 +1,176 @@
+{
+  "version": "0.3.0",
+  "verifiedAt": "2026-09-13T13:40:09.9357483+08:00",
+  "baseCommit": "b444ad5",
+  "unitTests": {
+    "typescript": 36,
+    "python": 13,
+    "total": 49,
+    "status": "passed"
+  },
+  "landmarks": {
+    "loaded": 4,
+    "replacementIds": 82,
+    "release": "/landmarks/releases/fbd6378abe7eede7/",
+    "totalBytes": 2416900.0,
+    "totalTriangles": 56084.0,
+    "publishedHeights": [
+      468,
+      632,
+      420.5,
+      492
+    ],
+    "rebuildVerified": true
+  },
+  "browser": {
+    "status": "passed",
+    "version": "0.3.0",
+    "checkedAt": "2026-09-13T05:16:09.678Z",
+    "counts": {
+      "roads": 6065,
+      "buildings": 11335,
+      "water": 71,
+      "green": 575
+    },
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    },
+    "spawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    },
+    "landmarks": {
+      "loaded": 4,
+      "total": 4,
+      "failed": [],
+      "replacedWhiteboxes": 82,
+      "ids": [
+        "oriental-pearl",
+        "shanghai-tower",
+        "jin-mao",
+        "world-financial-center"
+      ],
+      "bounds": [
+        {
+          "id": "oriental-pearl",
+          "min": [
+            481.68402099609375,
+            0,
+            1274.0389404296875
+          ],
+          "max": [
+            556.6840209960938,
+            468,
+            1349.0389404296875
+          ]
+        },
+        {
+          "id": "shanghai-tower",
+          "min": [
+            1039.0392303466797,
+            0,
+            564.4859886169434
+          ],
+          "max": [
+            1124.6830940246582,
+            632,
+            648.2947158813477
+          ]
+        },
+        {
+          "id": "jin-mao",
+          "min": [
+            1067.968204498291,
+            0,
+            759.6007843017578
+          ],
+          "max": [
+            1126.727840423584,
+            420.5,
+            818.2612762451172
+          ]
+        },
+        {
+          "id": "world-financial-center",
+          "min": [
+            1222.6396350860596,
+            0,
+            682.8035564422607
+          ],
+          "max": [
+            1281.3784313201904,
+            492,
+            741.4304523468018
+          ]
+        }
+      ]
+    },
+    "streets": {
+      "markedRoads": 149,
+      "markingTriangles": 30724,
+      "lampSites": 716,
+      "visibleLamps": 96
+    },
+    "vehicle": {
+      "meshes": 38,
+      "triangles": 792
+    },
+    "stableResources": {
+      "meshes": 1039,
+      "lights": 2,
+      "materials": 33,
+      "textures": 5
+    },
+    "drivingDistanceMetres": 3.1711890331589117,
+    "landmarkButtons": 6,
+    "roadSearchResults": 10,
+    "checks": [
+      "real OSM city loaded",
+      "four reference landmarks at correct heights",
+      "only loaded replacements excluded",
+      "individual corrupt GLB preserves its whitebox",
+      "day/dusk toggle without material or light growth",
+      "drive/observe switching",
+      "W acceleration",
+      "Space brake",
+      "R reset",
+      "driving works after lighting button",
+      "OSM landmark focus",
+      "road-name search",
+      "source dialog",
+      "resize",
+      "load failure stays visible and retry recovers",
+      "no unexpected browser errors"
+    ],
+    "limitations": [
+      "Reference reconstructions and procedural streets; not survey/BIM or a fidelity/performance benchmark."
+    ]
+  },
+  "visualReview": {
+    "models": [
+      "oriental-pearl",
+      "shanghai-tower",
+      "jin-mao",
+      "world-financial-center"
+    ],
+    "allFourCloseupsReviewed": true,
+    "worldFinancialCenterApertureVisible": true,
+    "capture": {
+      "status": "captured",
+      "models": 4,
+      "errors": [],
+      "at": "2026-09-13T05:33:28.351Z"
+    }
+  },
+  "limitations": [
+    "Reference-based geometry and authored generic materials; not survey/BIM or completed photorealism.",
+    "Road and terrain heights remain schematic; detailed traffic/people/missions are not implemented.",
+    "Browser checks are not a cross-device FPS benchmark."
+  ]
+}
