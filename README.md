@@ -1,33 +1,59 @@
-# GTA_SH · 上海城市开发骨架
+# GTA_SH · 上海黄浦江两岸
 
-这是面向上海黄浦江核心两岸实景开发的独立工程。当前阶段完成开发骨架与工具环境初始化：Babylon.js 8、TypeScript、Vite，以及独立 GIS Python 环境和 Blender 导出验证流程。
+当前版本为 **v0.2 城市白模**：已接入真实 OSM 道路、建筑轮廓、水域和绿地，支持城市浏览、地名定位与基础驾驶。精细地标、实景材质、真实道路高差和完整游戏玩法仍属于后续阶段。
 
-**当前画面是技术验证场景。上海真实道路、建筑、地形、影像和地标资产尚未导入；项目初始化不代表上海高还原已经完成。**
+## 运行
 
-## 启动
+双击项目根目录 `start.cmd`，浏览器打开 http://127.0.0.1:5173 。原页面已打开时刷新即可。
 
-在 `E:\MyProject\GTA_SH` 双击 `start.cmd`，或在该目录执行：
+| 操作 | 功能 |
+| --- | --- |
+| 城市浏览 / 开始驾驶，或 C | 切换观察和驾驶 |
+| 鼠标拖拽、滚轮 | 观察模式旋转、缩放 |
+| WASD / 方向键 | 驾驶、转向、倒车 |
+| 空格 | 刹车 |
+| R / 车辆归位 | 返回中山东一路起始点 |
+| 道路搜索、地标按钮、概览地图 | 定位浏览视角 |
+
+## 当前数据
+
+- 数据源：OpenStreetMap contributors，经 Geofabrik 分发；快照 2026-09-11T20:22:01Z。
+- 范围：WGS84 `[121.46,31.20,121.535,31.26]`，覆盖黄浦江核心两岸及相关城区，是研究矩形而非行政区边界。
+- 坐标：WGS84 → EPSG:32651，以 `[121.49,31.23]` 为局部原点；每单位为一米，无城市压缩。
+- 6,065 个道路片段、11,335 个建筑对象、71 个水域和 575 个绿地区域。数量不等于独立街道或楼栋数。
+- 楼高来源：327 个使用 OSM 高度、1,328 个按楼层推算、9,680 个按建筑类型估算。OSM 标签也未经本项目测绘核验。
+- 可定位东方明珠、上海中心、金茂大厦、环球金融中心、外滩、人民广场和豫园；显示的建筑仍为数据白模，不是完成的精细地标模型。
+
+源数据署名和处理方法见 `public/city/ATTRIBUTION.md`。原始 PBF 在 `data/raw`，运行数据在 `public/city/shanghai.json`。
+
+## 数据更新与验证
 
 ```powershell
-.\start.cmd
-```
-
-默认访问 `http://127.0.0.1:5173`。端口被占用时启动会明确失败；可用 `start.cmd -Port 5174` 指定其他端口。按 `Ctrl+C` 停止开发服务器。
-
-```powershell
+.\prepare-city.cmd
+.\test.cmd
 .\build.cmd
-.\check-environment.cmd
-.\blender.cmd
 ```
 
-`build.cmd` 生成生产构建；`check-environment.cmd` 验证 Node 24、Python 3.13、GIS 库与 Blender 5.2 的 GLB 导出；`blender.cmd` 打开配置的 Blender。环境检查不下载数据或依赖，验证 GLB 写入 `artifacts/environment-smoke/`，已有文件会保留。
+`prepare-city.cmd` 在原始 PBF 与来源清单均不存在时下载固定快照；存在时先核对 SHA256。生成候选数据并验证几何、三角化与出生点，通过后才原子替换正式城市文件。不合格候选不会覆盖旧城市。
 
-## 工程约定
+`test.cmd` 运行驾驶与地图管线测试；`build.cmd` 完成 TypeScript 检查和 Vite 生产构建。浏览器验证：
 
-- 工具的绝对路径保存在本机 `.local/toolchain.json`，Python 包安装在项目 `.venv`。
-- GIS 数据预处理使用 `.venv\Scripts\python.exe`；`bpy` 脚本使用 Blender 自带 Python。
-- 启动脚本只改变当前进程环境，npm 与 pip 缓存位于项目 `.cache`，不修改系统 PATH 或全局 PowerShell 执行策略。
-- `requirements.in` 表示允许的依赖范围；安装后生成的 `requirements.lock.txt` 记录实际 Python 依赖版本。JavaScript 使用 `package-lock.json` 锁定版本。
-- 本项目未迁入深圳地图或模型资产。后续上海数据需逐项记录来源、坐标系、范围、获取日期、许可与处理方法。
+```powershell
+. .\scripts\toolchain.ps1
+$projectTools = Initialize-ProjectToolchain
+& $projectTools.Npm run check:city
+```
 
-环境说明见 [docs/setup.md](docs/setup.md)，来源记录约定见 [docs/upstream.md](docs/upstream.md)。
+浏览器检查包含实际地图载入、驾驶/刹车/复位、地名定位、缩放、异常数据提示与重试；截图在 `artifacts/city-foundation`。测试服务与无界面浏览器结束后自动关闭。
+
+## 实现入口
+
+- `scripts/prepare_shanghai.py`：OSM 分层、裁剪、投影、楼高来源、孔洞三角化、地表挖空与安全出生点。
+- `src/city/geometry.ts`：512 米分块合并白模几何。
+- `src/city/scene.ts`：城市渲染、观察/驾驶相机、占位车辆。
+- `src/city/driving.ts`：简化车辆运动与二维空间索引碰撞。
+- `src/main.ts`：地图、地名搜索、模式切换、数据说明与失败重试。
+
+当前道路与桥梁采用平面示意，隧道不显示；碰撞采用车辆中心轨迹采样，不是完整车身体积物理。当前没有车流、行人、人物控制或任务系统，也未完成跨设备性能基准。
+
+工具仍位于 E 盘，详见 `docs/setup.md`。GIS 使用项目 `.venv`，Blender 建模使用 Blender 自带 Python。

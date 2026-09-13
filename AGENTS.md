@@ -1,7 +1,10 @@
 # GTA_SH 开发约定
 
-- 当前仅是 Babylon.js / TypeScript / Vite 技术验证骨架。未经数据导入、地理配准及实景比对，不得称上海地图或高还原城市已完成。
-- 开发使用 `start.cmd`，构建使用 `build.cmd`，环境验证使用 `check-environment.cmd`。工具路径读取 `.local/toolchain.json`，不修改全局 PATH、执行策略或用户 Blender 配置。
-- GIS 预处理只使用项目 `.venv\Scripts\python.exe`。含 `bpy` 的脚本由配置中的 Blender 执行；不要把 GIS 虚拟环境当作 Blender Python，也不要向 Blender Python 批量安装 GIS 依赖。
-- 验证场景、占位模型和真实数据必须明确区分。地图、影像、模型与衍生产物记录来源 URL、许可、日期、范围、坐标系、转换步骤及真实精度；不得把未知高度或占位结构标记为实测。
-- 不迁入无来源说明的深圳或其他城市资产。保护已有用户文件，生成验证输出时使用新文件名。
+- 当前为真实 OSM 城市白模，具备观察和基础驾驶。精细地标、实景材质、道路高差和完整玩法未完成，不能把白模或工具安装称为高还原成果。
+- `start.cmd` 启动，`prepare-city.cmd` 处理数据，`test.cmd` 跑单元测试，`build.cmd` 构建，`npm run check:city` 实机检查（先初始化本地工具环境）。
+- 工具路径读取 `.local/toolchain.json`。GIS 使用 `.venv\Scripts\python.exe`；`bpy` 脚本通过 Blender 执行。不修改全局 PATH 或用户 Blender 配置。
+- 地图为 WGS84 bbox `[121.46,31.20,121.535,31.26]`，EPSG:32651，原点 `[121.49,31.23]`，x 东/z 北，1单位1米。调整范围时同步检查处理脚本、配置、出生点、数据署名和实机验收。
+- 源地图、模型、影像和衍生产物须记录 URL、日期、许可、坐标系、处理方法及真实性。保留 `heightSource`；未知高度不能标记为实测。
+- `land` 已从水域和绿地中挖空；不要重新铺整张覆盖河底的平板。远景使用统一 logarithmic depth，新增材质也需匹配，防止深度编码混用。
+- 城市候选生成和验证通过后才替换 `public/city/shanghai.json`。保护现有有效数据及用户文件；原始数据、缓存、验证截图不进入 Git。
+- 新地标模型需替换对应白模体量，避免重复建筑；现阶段不要迁入没有来源记录的深圳或其他城市资产。

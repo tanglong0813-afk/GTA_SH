@@ -1,6 +1,6 @@
 {
   "name": "gta-shanghai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,7 +11,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "check:environment": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-environment.ps1",
-    "check:browser": "node scripts/check-browser.mjs"
+    "check:browser": "node scripts/check-browser.mjs",
+    "test": "node --test --test-isolation=none tests/*.test.ts",
+    "check:city": "node scripts/check-city.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "8.56.2",

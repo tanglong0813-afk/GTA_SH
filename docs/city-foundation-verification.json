@@ -1,0 +1,95 @@
+{
+  "version": "0.2.0",
+  "stage": "OSM city whitebox and basic driving",
+  "verifiedAt": "2026-09-13T12:17:41.0218407+08:00",
+  "unitTests": {
+    "driving": 12,
+    "mapPipeline": 13,
+    "total": 25,
+    "status": "passed"
+  },
+  "data": {
+    "status": "passed",
+    "counts": {
+      "roads": 6065,
+      "buildings": 11335,
+      "water": 71,
+      "green": 575
+    },
+    "triangles": 73370,
+    "maximumRelativeTriangulationError": 3.932393601094622E-15,
+    "safeSpawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    },
+    "heightSources": {
+      "type_estimate": 9680,
+      "levels_estimate": 1328,
+      "osm_height": 327
+    },
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    }
+  },
+  "browser": {
+    "status": "passed",
+    "checkedAt": "2026-09-13T04:16:11.133Z",
+    "counts": {
+      "roads": 6065,
+      "buildings": 11335,
+      "water": 71,
+      "green": 575
+    },
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    },
+    "spawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    },
+    "drivingDistanceMetres": 5.60786827899472,
+    "landmarkButtons": 6,
+    "roadSearchResults": 10,
+    "checks": [
+      "real OSM city loaded",
+      "WebGL rendered",
+      "drive/observe switching",
+      "W acceleration",
+      "Space brake",
+      "R reset",
+      "OSM landmark focus",
+      "road-name search",
+      "source dialog",
+      "resize",
+      "load failure stays visible and retry recovers",
+      "no unexpected browser errors"
+    ],
+    "limitations": [
+      "Whitebox only; screenshot and controls check is not a fidelity or performance benchmark."
+    ]
+  },
+  "safePublication": {
+    "status": "passed",
+    "failedValidationPreservesLive": true,
+    "validatedCandidatePublished": true
+  },
+  "visualReview": {
+    "overview": "reviewed",
+    "driving": "reviewed",
+    "riverGroundOverlap": "removed using ground difference geometry",
+    "highFidelityComplete": false
+  },
+  "runtimeDataSha256": "d63ff1d8aaade837b1d850efbb953c60e2f0755ae884b726012c170e00cdaa7a"
+}

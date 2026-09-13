@@ -2,14 +2,27 @@
   "id": "shanghai",
   "name": "上海 GTA · 黄浦江两岸",
   "area": {
-    "description": "上海黄浦江核心两岸，涵盖浦西与浦东沿江区域；具体导入边界尚未选定。"
+    "description": "黄浦江核心两岸研究范围，覆盖外滩、陆家嘴、人民广场、豫园与南浦大桥周边；矩形范围不是行政区边界。",
+    "bboxWgs84": [
+      121.46,
+      31.2,
+      121.535,
+      31.26
+    ]
   },
   "coordinateSystem": "WGS84",
-  "dataStatus": "not_imported",
+  "dataStatus": "osm_whitebox_ready",
   "dataSources": [
     {
       "name": "Geofabrik · OpenStreetMap 上海数据",
       "url": "https://download.geofabrik.de/asia/china/shanghai.html"
     }
-  ]
+  ],
+  "originWgs84": [
+    121.49,
+    31.23
+  ],
+  "gameProjection": "EPSG:32651",
+  "scale": 1,
+  "runtimeData": "/city/shanghai.json"
 }
