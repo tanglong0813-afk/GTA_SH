@@ -1,6 +1,6 @@
 # GTA_SH · 上海黄浦江两岸
 
-当前版本 **v0.7.1：城市建筑 / 启动与画面恢复修复**。按用户指定的 GTA_SZ 建筑表现方向，独立重做八类 PBR 立面、真实 HDR 天空与环境反射、自然日光和近景阴影。默认进入日光街景；保留上海地图、四座地标和现有玩法。
+当前版本 **v0.8：复兴公园**。补齐复兴公园地标、园内步道、池塘和园林分区，支持地图浏览与入口快速到达。保留 GTA_SZ 参考方向的 PBR 建筑、日暮夜光照和原有驾驶、步行、行人、探索存档，以及启动/画面恢复修复。
 
 这是上海源轮廓上的独立美术实现，尚非逐栋实景复刻。楼高仍区分标签与估算；建筑类型、配色、阳台、雨篷和设备有艺术近似。参考项目代码仅用于研究机制，没有直接复制其建筑模型、纹理或实现。
 
@@ -18,12 +18,22 @@
 | 空格 | 驾驶模式刹车 |
 | 开始探索 → E | 步行抵达金色视点后记录，依次完成三站 |
 | R / 回到起点 | 角色和车辆回到中山东一路起始点，保留探索记录 |
-| L / 光照按钮 | 循环切换夜景 → 白天 → 黄昏 |
+| L / 光照按钮 | 循环切换白天 → 黄昏 → 夜景 |
 | 左侧白天 / 黄昏 / 夜景 | 直接选择光照模式 |
 | 沿街建筑 | 斜向观察外滩建筑，保留当前光照，只移动镜头 |
 | 地标按钮、道路搜索、地图 | 定位浏览视角 |
 | 浏览步道 | 观察外滩滨江步道，只移动镜头 |
 | 行人开启 / 行人暂停 | 暂停或恢复环境行人；暂停时隐藏且不阻挡玩家 |
+| 浏览公园 / 搜索复兴公园 | 定位公园全景，只移动镜头 |
+| 到公园入口 | 停车后快速到重庆南路侧入口，车辆停在附近道路，角色进入步行 |
+
+## v0.8 复兴公园
+
+原地图已完整覆盖复兴公园，此次补充独立公园内容层，保持原bbox和投影不变。公园源边界约7.3公顷，补入55段源步道片段、52段安全路线、荷花池与喷泉等3块水景，以及草坪、花坛和地面分区。
+
+左侧“复兴公园”卡片可浏览全景、查看荷花池/沉床花坛/玫瑰园/大草坪坐标。“到公园入口”是明确的快速到达操作，必须先停车；不会因为点击地图而移动角色，也不会增加探索任务进度。抵达后WASD步行，F需走回车辆旁才能上车，R仍返回外滩起点。
+
+新增132棵树、45张椅子属于程序布置：源数据没有逐棵树/椅记录。园内命名点位来自OSM；马恩雕像保留名称坐标，没有臆造精细雕塑。入口牌与花簇为游戏美术。数据失败时保留原城市，公园补充层不会删除公园外的绿地或水域。
 
 ## v0.7 建筑表现
 
@@ -79,6 +89,7 @@
 .\prepare-city.cmd
 .\build-landmarks.cmd
 .\prepare-walkways.cmd
+.\prepare-park.cmd
 ```
 
 `prepare-city.cmd` 在候选城市数据通过几何检查后原子替换正式文件，并保留旧版备份。
@@ -95,7 +106,7 @@ $projectTools = Initialize-ProjectToolchain
 
 `prepare-walkways.cmd` 从现有 PBF 提取步道，完成来源、铺装和通行净距检查后原子发布补充文件；不改变原城市文件。当前数据生成约需数分钟。
 
-`npm run check:architecture` 验证PBR建筑、HDR、阴影、三模式和操作；`npm run check:city` 回归驾驶、步行、任务、存档和地标；`npm run check:life` 验证步道、设施、环境行人和可选数据失败回退。输出在 `artifacts/v07`。检查使用独立浏览器和系统分配的临时端口。
+`npm run check:park` 验证公园定位、显式到达、实际步行、旧任务记录和无效补充层回退。其余 check:architecture / check:city / check:life / check:startup 保留。公园验证输出在 `artifacts/v08`，检查使用独立浏览器和系统临时端口。
 
 ## 主要入口
 
@@ -114,6 +125,8 @@ $projectTools = Initialize-ProjectToolchain
 - `src/city/building-detail-plan.ts`、`building-style.ts`：源立面选择与美术分类。
 - `src/city/modern-building-details.ts`：批量门厅、雨篷、楼板/阳台与屋顶设备。
 - `src/city/urban-facades.ts`、`urban-environment.ts`、`look.ts`：八类PBR表面、校验后的HDR与阴影光照。
+- `scripts/prepare_fuxing_park.py`：源公园、步道、水景、设施和安全入口导出。
+- `src/city/park-data.ts`、`park-travel.ts`、`fuxing-park-visual.ts`：可选公园验证、显式快速到达和园林渲染。
 - `src/city/scene.ts`、`src/main.ts`：场景与交互整合。
 
-来源和边界见 `public/city/ATTRIBUTION.md`、`public/city/ARCHITECTURE_ATTRIBUTION.md`、`public/environment/ATTRIBUTION.md`、`public/city/WALKWAYS_ATTRIBUTION.md`、`public/landmarks/ATTRIBUTION.md`、`docs/v07-development.md`；工具环境见 `docs/setup.md`。
+来源和边界见 `public/city/FUXING_PARK_ATTRIBUTION.md`、现有城市/建筑/步道/地标来源说明及 `docs/v08-development.md`；工具环境见 `docs/setup.md`。

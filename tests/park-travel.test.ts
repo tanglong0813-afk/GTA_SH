@@ -1,0 +1,6 @@
+import test from'node:test';import assert from'node:assert/strict';import{planParkTravel}from'../src/city/park-travel.ts';import type{ParkData}from'../src/city/park-types.ts';
+const park={arrival:{x:100,z:100,yaw:0,roadId:'road',walkX:102,walkZ:102},focus:{x:100,z:140}} as ParkData;
+const car={x:0,z:0,yaw:1,speed:0,distance:77},walker={x:2,z:0,yaw:1,speed:0,distance:33};
+test('explicit park travel preserves odometers and initializes a stopped safe pair',()=>{const result=planParkTravel(park,car,walker,()=>false);assert(result.ok);assert.equal(result.vehicle.distance,77);assert.equal(result.walker.distance,33);assert.equal(result.vehicle.x,100);assert.equal(result.walker.x,102);assert.equal(result.walker.speed,0);assert.deepEqual(car,{x:0,z:0,yaw:1,speed:0,distance:77});});
+test('moving or obstructed arrival rejects the entire move',()=>{for(const [vehicle,blocked]of [[{...car,speed:1},()=>false],[car,(x:number,z:number)=>x>=100.9&&z>=101.8],[car,(x:number,z:number)=>Math.hypot(x-102,z-102)<.3]] as const){const result=planParkTravel(park,vehicle,walker,blocked);assert.equal(result.ok,false);}});
+test('walker cannot arrive inside the candidate new car',()=>{assert.equal(planParkTravel({...park,arrival:{...park.arrival,walkX:100,walkZ:100}},car,walker,()=>false).ok,false);});

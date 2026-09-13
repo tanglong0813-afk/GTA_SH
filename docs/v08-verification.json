@@ -1,0 +1,73 @@
+{
+  "version": "0.8.0",
+  "status": "passed",
+  "checkedAt": "2026-09-13T13:06:37.739Z",
+  "unitTests": {
+    "typescript": 172,
+    "gis": 33,
+    "landmarkGeometry": 4,
+    "failures": 0
+  },
+  "productionBuild": "passed",
+  "parkBoundary": "way/39961770",
+  "parkAreaSquareMetres": 73094.15748349995,
+  "sourceSha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+  "baseCityGitBlob": "3743960041622bafe7759e6cf0a3eef2c6d81a7a",
+  "originalCityUnchanged": true,
+  "bundPlanId": "bund-v1-966b4f09",
+  "browser": {
+    "status": "passed",
+    "checkedAt": "2026-09-13T13:06:37.739Z",
+    "park": {
+      "available": true,
+      "error": null,
+      "stats": {
+        "groundTriangles": 857,
+        "waterTriangles": 75,
+        "paths": 55,
+        "trees": 132,
+        "benches": 45,
+        "visibleTrees": 64,
+        "visibleBenches": 40,
+        "markers": 3
+      }
+    },
+    "arrival": {
+      "x": -2280.8536159150667,
+      "z": -1274.9404256963644,
+      "yaw": -2.913181836685619,
+      "roadId": "way/15420801",
+      "walkX": -2295.4810948127415,
+      "walkZ": -1271.5400096508674
+    },
+    "searchable": true,
+    "browsingPreservesPosition": true,
+    "movingTravelDenied": true,
+    "explicitArrivalAndRealWalking": true,
+    "returnToBundAndProgressPreserved": true,
+    "stableResources": {
+      "meshes": 2403,
+      "lights": 2,
+      "materials": 86,
+      "textures": 50
+    },
+    "invalidParkFallback": true,
+    "unexpectedErrors": []
+  },
+  "review": {
+    "outsideParkReplacementRejected": true,
+    "firstReadyFocusGuard": true,
+    "independentRecheck": "passed"
+  },
+  "logs": [
+    "artifacts/v08/tests.log",
+    "artifacts/v08/build.log",
+    "artifacts/v08/browser.log"
+  ],
+  "screenshots": [
+    "artifacts/v08/fuxing-park-overview.png",
+    "artifacts/v08/fuxing-park-entrance.png",
+    "artifacts/v08/fuxing-park-walking.png",
+    "artifacts/v08/fuxing-park-dusk.png"
+  ]
+}

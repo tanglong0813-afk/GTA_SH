@@ -25,6 +25,10 @@ import {planBuildingDetails} from './building-detail-plan.ts';
 import {createModernBuildingDetails} from './modern-building-details.ts';
 import {legacyLightingMode} from './lighting-mode.ts';
 import {createRenderReadiness} from './render-readiness.ts';
+import{loadParkData,parkRenderData,parkWaterData}from'./park-data.ts';
+import{createFuxingParkVisual}from'./fuxing-park-visual.ts';
+import{planParkTravel}from'./park-travel.ts';
+import type{ParkData}from'./park-types.ts';
 
 export type CityMode = 'observe' | 'drive' | 'walk';
 export interface CityState {
@@ -40,6 +44,7 @@ export interface CityState {
   effects:CityLook['stats'];
   render:{meshes:number;lights:number;materials:number;textures:number};
   graphics:{status:'loading'|'ready'|'lost'|'failed';message:string;buildingDraws:number;objectDraws:number;webGLVersion:number;shaderErrors:string[]};
+  park:{available:boolean;error:string|null;stats:ReturnType<typeof createFuxingParkVisual>['stats']|null};
 }
 export interface CityView {
   setMode(mode: CityMode): boolean;
@@ -50,6 +55,8 @@ export interface CityView {
   setCityLife(enabled:boolean):void;
   focusWalkways():boolean;
   focusArchitecture():boolean;
+  getPark():ParkData|null;
+  travelToPark():boolean;
   focus(x: number, z: number, radius?: number): void;
   resetVehicle(): void;
   getState():CityState;
@@ -67,15 +74,18 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
   let character:ReturnType<typeof createCharacterVisual>|undefined,waypoint:ReturnType<typeof createWaypointVisual>|undefined;
   let walkways:ReturnType<typeof createWalkwayVisual>|undefined,population:ReturnType<typeof createPedestrianVisual>|undefined;
   let architecture:ReturnType<typeof createModernBuildingDetails>|undefined;
+  let parkVisual:ReturnType<typeof createFuxingParkVisual>|undefined;
   let removeListeners = () => {};
   try {
     scene = new Scene(engine);
     const cityScene = scene;
     const cityLook=createCityLook(scene);look=cityLook;
     const landmarkAssets=await loadLandmarkAssets(scene,data,material=>cityLook.applyImportedMaterial(material),signal);assets=landmarkAssets;
-    const walkwayLayer=await loadWalkwayData(data,signal);
+    const [walkwayLayer,parkLayer]=await Promise.all([loadWalkwayData(data,signal),loadParkData(data,signal)]);
     await cityLook.ready;
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
+    // Optional park graphics must exist before their old overlapping ground is removed.
+    if(parkLayer.data){const priorMeshes=new Set(scene.meshes),priorMaterials=new Set(scene.materials),priorTextures=new Set(scene.textures);try{parkVisual=createFuxingParkVisual(scene,parkLayer.data);}catch(error){for(const mesh of [...scene.meshes])if(!priorMeshes.has(mesh))mesh.dispose();for(const material of [...scene.materials])if(!priorMaterials.has(material))material.dispose();for(const texture of [...scene.textures])if(!priorTextures.has(texture))texture.dispose();parkLayer.data=null;parkLayer.error=error instanceof Error?error.message:String(error);}}
     const materials=cityLook.materials;
     const bounds = data.meta.bounds;
     const spanX = bounds.maxX - bounds.minX, spanZ = bounds.maxZ - bounds.minZ;
@@ -89,7 +99,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       ground.isPickable = false;
       ground.freezeWorldMatrix();
     }
-    for (const tile of buildCityGeometry(landmarkAssets.renderData)) {
+    for (const tile of buildCityGeometry(parkRenderData(landmarkAssets.renderData,parkLayer.data))) {
       const mesh = new Mesh(tile.key, scene);
       const vertices = new VertexData();
       vertices.positions = tile.positions;
@@ -128,7 +138,8 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     scene.activeCamera = observe;
     cityLook.attachCameras([observe,chase,walkCamera]);
 
-    const collision = createCityCollision(data);
+    const collisionData={...data,water:parkWaterData(data,parkLayer.data)};
+    const collision = createCityCollision(collisionData);
     const detailPlan=planBuildingDetails(landmarkAssets.renderData);
     const buildingDetails=createModernBuildingDetails(scene,data,detailPlan);architecture=buildingDetails;
     buildingDetails.setMode(cityLook.getMode());
@@ -143,9 +154,10 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     let controlMode:'drive'|'walk'='drive';
     let walkCameraYaw=vehicle.yaw,walkPitch=.29;
     // Elevated building parts should not become invisible walls at foot level.
-    const walkCollision=createCityCollision({...data,roads:data.roads.filter(road=>road.bridge),buildings:data.buildings.filter(building=>building.minHeight<2)});
+    const walkCollision=createCityCollision({...collisionData,roads:data.roads.filter(road=>road.bridge),buildings:data.buildings.filter(building=>building.minHeight<2)});
+    const explorationCollision=createCityCollision({...data,roads:data.roads.filter(road=>road.bridge),buildings:data.buildings.filter(building=>building.minHeight<2)});
     const cameraCollision=createCityCollision({...data,roads:[],water:[],buildings:data.buildings.filter(building=>building.minHeight<4&&building.height>1)});
-    const staticPeopleBlocked=(x:number,z:number)=>walkCollision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z);
+    const staticPeopleBlocked=(x:number,z:number)=>walkCollision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z)||!!parkVisual?.blocked(x,z);
     const pedestrianRoutes=createPedestrianRoutes(walkwayLayer.data?.routes??[],data.spawn,staticPeopleBlocked);
     let people=createPedestrians(pedestrianRoutes,staticPeopleBlocked),lifeEnabled=true;
     const suppressedPeople=new Set<string>();
@@ -184,7 +196,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       walkingEye.set(walker.x-sx*distance,1.45+5*Math.sin(walkPitch),walker.z-cz*distance);
       if(!snap)Vector3.LerpToRef(walkCamera.position,walkingEye,1-Math.exp(-dt*12),walkingEye);
       // Clip the final smoothed eye: interpolation can cross a building corner.
-      const safeEye=clipCameraPosition(walker,walkingEye,(x,z)=>cameraCollision.blocked(x,z)||!!walkwayVisual?.blocked(x,z));
+      const safeEye=clipCameraPosition(walker,walkingEye,(x,z)=>cameraCollision.blocked(x,z)||!!walkwayVisual?.blocked(x,z)||!!parkVisual?.blocked(x,z));
       walkCamera.position.set(safeEye.x,safeEye.y,safeEye.z);
       walkingTarget.set(walker.x+sx*1.2,1.3,walker.z+cz*1.2);walkCamera.setTarget(walkingTarget);
     };
@@ -217,6 +229,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       if(disposed)return;cityLook.setMode(next);buildingDetails.setMode(next);vehicleVisual.setMode(legacyLightingMode(next));
       const focus=mode==='observe'?{x:observe.target.x,z:observe.target.z}:controlMode==='walk'?walker:vehicle;
       streetDetails.update(focus,legacyLightingMode(next));walkwayVisual?.update(focus,legacyLightingMode(next));
+      parkVisual?.update(focus,next);
     };
     const focusArchitecture=()=>{
       const focus=detailPlan.focus;if(disposed||!focus)return false;setMode('observe');viewName='中山东一路建筑';
@@ -296,7 +309,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       if (mode === 'drive') {
         const pressed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0;
         const before=vehicle;
-        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, (x,z)=>collision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z)||(lifeEnabled&&isPedestrianBlocking(activePeople(),x,z,2.8)));
+        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, (x,z)=>collision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z)||!!parkVisual?.blocked(x,z)||(lifeEnabled&&isPedestrianBlocking(activePeople(),x,z,2.8)));
         vehicleVisual.update((vehicle.distance-before.distance)*Math.sign(vehicle.speed||before.speed),vehicle.speed);
         updateCar(); updateCamera(dt);
       }
@@ -309,6 +322,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       const detailFocus=mode==='observe'?{x:observe.target.x,z:observe.target.z}:actor;
       cityLook.updateFocus(detailFocus);
       streetDetails.update(detailFocus,legacyLightingMode(cityLook.getMode()));walkwayVisual?.update(detailFocus,legacyLightingMode(cityLook.getMode()));
+      parkVisual?.update(detailFocus,cityLook.getMode());
       if(lifeEnabled){
         people=stepPedestrians(people,pedestrianRoutes,dt,{player:controlMode==='walk'?walker:null,vehicle,blocked:staticPeopleBlocked});
         for(const person of people){if(suppressedPeople.has(person.id)&&(controlMode!=='walk'||Math.hypot(person.x-walker.x,person.z-walker.z)>1.5)&&Math.hypot(person.x-vehicle.x,person.z-vehicle.z)>4)suppressedPeople.delete(person.id);}
@@ -320,7 +334,16 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     });
     return {
       setMode, resetVehicle,toggleVehicle,setLighting,focusArchitecture,
-      canStand:(x,z)=>isWalkerPositionClear(x,z,(px,pz)=>walkCollision.blocked(px,pz)||streetDetails.blocked(px,pz)),
+      canStand:(x,z)=>isWalkerPositionClear(x,z,(px,pz)=>explorationCollision.blocked(px,pz)||streetDetails.blocked(px,pz)),
+      getPark:()=>parkLayer.data,
+      travelToPark(){
+        if(disposed||contextUnavailable||!ready||!parkLayer.data)return false;
+        const result=planParkTravel(parkLayer.data,vehicle,walker,(x,z)=>staticPeopleBlocked(x,z)||(lifeEnabled&&isPedestrianBlocking(activePeople(),x,z,.75)));
+        if(!result.ok){onMessage?.(result.message);return false;}
+        vehicle=result.vehicle;walker=result.walker;mode=controlMode='walk';walkCameraYaw=walker.yaw;keys.clear();dragging=false;observe.detachControl();cityScene.activeCamera=walkCamera;
+        updateCar();updatePerson();vehicleVisual.update(0,0);characterVisual.update(0,0,.1);updateWalkingCamera(0,true);nextRoadCheck=0;
+        roadName=data.roads.find(r=>r.id===parkLayer.data!.arrival.roadId)?.name||'复兴公园入口';parkVisual?.update(walker,cityLook.getMode());cityLook.updateFocus(walker);canvas.focus({preventScroll:true});return true;
+      },
       setDestination:point=>destinationVisual.setTarget(point),
       setCityLife(enabled){
         if(disposed||lifeEnabled===enabled)return;lifeEnabled=enabled;
@@ -332,8 +355,10 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
         observe.setTarget(new Vector3(promenadeFocus.x,1.2,promenadeFocus.z));observe.radius=65;observe.beta=1.18;observe.alpha=-2.1;return true;
       },
       focus(x, z, radius = 1000) {
-        if (disposed || !Number.isFinite(x) || !Number.isFinite(z)) return;
+        if (disposed || contextUnavailable || !ready || !Number.isFinite(x) || !Number.isFinite(z)) return;
         setMode('observe');
+        const park=parkLayer.data;if(park&&Math.hypot(x-park.focus.x,z-park.focus.z)<8){viewName='复兴公园';observe.setTarget(new Vector3(park.focus.x,3,park.focus.z));observe.radius=park.focus.radius;observe.alpha=-1.2;observe.beta=.74;return;}
+        const parkPoint=park?.points.find(point=>Math.hypot(x-point.x,z-point.z)<4);if(parkPoint){viewName=parkPoint.name;observe.setTarget(new Vector3(x,2,z));observe.radius=Math.min(radius,120);observe.alpha=-1.2;observe.beta=.8;return;}
         const landmark=landmarkAssets.loaded.find(model=>Math.hypot(model.anchor.x-x,model.anchor.z-z)<100);
         const named=[...data.landmarks].sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
         viewName=named&&Math.hypot(named.x-x,named.z-z)<160?named.name:'黄浦江两岸';
@@ -342,15 +367,15 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
         observe.radius = Math.max(30, Math.min(observe.upperRadiusLimit!,landmark?.view.radius??(Number.isFinite(radius)?radius:1000)));
         observe.beta = landmark?1.02:.85;
       },
-      getState: () => {const actor=controlMode==='walk'?walker:vehicle;return {mode,controlMode,x:actor.x,z:actor.z,yaw:actor.yaw,speed:actor.speed,vehiclePosition:{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:vehicle.speed},walker:{...walker,cameraYaw:walkCameraYaw,cameraPosition:{x:walkCamera.position.x,y:walkCamera.position.y,z:walkCamera.position.z}},interaction:{canExit:Math.abs(vehicle.speed)<=.6&&!!findVehicleExit(vehicle,walkBlocked),canEnter:canEnterVehicle(walker,vehicle),vehicleDistance:Math.hypot(walker.x-vehicle.x,walker.z-vehicle.z)},roadName,viewName,ready:ready&&!disposed,graphics,lighting:cityLook.getMode(),landmarks:{loaded:landmarkAssets.loaded.length,total:4,failed:[...landmarkAssets.failed],replacedWhiteboxes:landmarkAssets.excludedIds.size,ids:landmarkAssets.loaded.map(model=>model.id),bounds:landmarkAssets.worldBounds},architecture:{...buildingDetails.stats,focus:detailPlan.focus},effects:cityLook.stats,walkways:{available:!!walkwayLayer.data,error:walkwayLayer.error,focus:promenadeFocus,stats:walkwayVisual?.stats??null},pedestrians:{enabled:lifeEnabled,total:people.length,visible:peopleVisual?.stats.visible??0,moving:peopleVisual?.stats.moving??0,positions:people.map(p=>({id:p.id,x:p.x,z:p.z,speed:p.speed,distance:p.distance,waiting:p.waiting}))},streets:streetDetails.stats,vehicle:vehicleVisual.stats,character:{...characterVisual.stats,visible:controlMode==='walk'},render:{meshes:cityScene.meshes.length,lights:cityScene.lights.length,materials:cityScene.materials.length,textures:cityScene.textures.length}};},
+      getState: () => {const actor=controlMode==='walk'?walker:vehicle;return {mode,controlMode,x:actor.x,z:actor.z,yaw:actor.yaw,speed:actor.speed,vehiclePosition:{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:vehicle.speed},walker:{...walker,cameraYaw:walkCameraYaw,cameraPosition:{x:walkCamera.position.x,y:walkCamera.position.y,z:walkCamera.position.z}},interaction:{canExit:Math.abs(vehicle.speed)<=.6&&!!findVehicleExit(vehicle,walkBlocked),canEnter:canEnterVehicle(walker,vehicle),vehicleDistance:Math.hypot(walker.x-vehicle.x,walker.z-vehicle.z)},roadName,viewName,ready:ready&&!disposed,park:{available:!!parkLayer.data,error:parkLayer.error,stats:parkVisual?.stats??null},graphics,lighting:cityLook.getMode(),landmarks:{loaded:landmarkAssets.loaded.length,total:4,failed:[...landmarkAssets.failed],replacedWhiteboxes:landmarkAssets.excludedIds.size,ids:landmarkAssets.loaded.map(model=>model.id),bounds:landmarkAssets.worldBounds},architecture:{...buildingDetails.stats,focus:detailPlan.focus},effects:cityLook.stats,walkways:{available:!!walkwayLayer.data,error:walkwayLayer.error,focus:promenadeFocus,stats:walkwayVisual?.stats??null},pedestrians:{enabled:lifeEnabled,total:people.length,visible:peopleVisual?.stats.visible??0,moving:peopleVisual?.stats.moving??0,positions:people.map(p=>({id:p.id,x:p.x,z:p.z,speed:p.speed,distance:p.distance,waiting:p.waiting}))},streets:streetDetails.stats,vehicle:vehicleVisual.stats,character:{...characterVisual.stats,visible:controlMode==='walk'},render:{meshes:cityScene.meshes.length,lights:cityScene.lights.length,materials:cityScene.materials.length,textures:cityScene.textures.length}};},
       dispose() {
         if (disposed) return;
         disposed = true; ready = false; canvas.dataset.engineReady = 'false';
-        removeListeners(); engine.stopRenderLoop(); observe.detachControl();buildingDetails.dispose();peopleVisual?.dispose();walkwayVisual?.dispose();characterVisual.dispose();destinationVisual.dispose();streetDetails.dispose();vehicleVisual.dispose();landmarkAssets.dispose();cityLook.dispose();cityScene.dispose(); engine.dispose();
+        removeListeners(); engine.stopRenderLoop(); observe.detachControl();parkVisual?.dispose();buildingDetails.dispose();peopleVisual?.dispose();walkwayVisual?.dispose();characterVisual.dispose();destinationVisual.dispose();streetDetails.dispose();vehicleVisual.dispose();landmarkAssets.dispose();cityLook.dispose();cityScene.dispose(); engine.dispose();
       },
     };
   } catch (error) {
-    removeListeners();architecture?.dispose();population?.dispose();walkways?.dispose();character?.dispose();waypoint?.dispose();streets?.dispose();visual?.dispose();assets?.dispose();look?.dispose();scene?.dispose(); engine.dispose();
+    removeListeners();parkVisual?.dispose();architecture?.dispose();population?.dispose();walkways?.dispose();character?.dispose();waypoint?.dispose();streets?.dispose();visual?.dispose();assets?.dispose();look?.dispose();scene?.dispose(); engine.dispose();
     throw error;
   }
 }

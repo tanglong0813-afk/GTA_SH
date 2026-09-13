@@ -1,6 +1,6 @@
 # GTA_SH 开发约定
 
-- 当前v0.7按用户指定的GTA_SZ建筑方向独立重做：八类PBR基础立面、48栋近景构件、真实HDR/ACES和近景PCF阴影，默认日光。保留上海地图、地标与原玩法，尚非逐栋实景复刻。
+- 建筑延续v0.7按用户指定的GTA_SZ建筑方向独立重做：八类PBR基础立面、48栋近景构件、真实HDR/ACES和近景PCF阴影，默认日光。保留上海地图、地标与原玩法，尚非逐栋实景复刻。
 - 启动 `start.cmd`；单元与几何检查 `test.cmd`；构建 `build.cmd`；城市数据 `prepare-city.cmd`；地标资源 `build-landmarks.cmd`；浏览器 `npm run check:city`（先初始化本地工具环境）。
 - 工具从 `.local/toolchain.json` 读取。GIS 使用项目 `.venv`；bpy 使用 Blender 自带 Python。不修改全局 PATH 或用户 Blender 配置。
 - 地图 bbox `[121.46,31.20,121.535,31.26]`，EPSG:32651，原点 `[121.49,31.23]`，x东/z北，1单位1米。坐标、范围改变后需要重建地标位置/替换ID并实机核验。
@@ -25,3 +25,6 @@
 
 - v0.7.1启动按health的app+规范化root复用同一服务，其他占用明确报错；不要结束用户已有服务。测试和用户预览的Vite依赖缓存分开，HMR禁用，修改后手动刷新。
 - ready必须由主画面实际建筑+其他物体绘制确认，不能只看scene.onAfterRender。contextlost撤销ready并暂停输入/模拟；DOM restored完整boot，避免HDR预过滤后的旧half-float恢复buffer错误。恢复优先保存内存任务前缀。
+
+- v0.8复兴公园已在原bbox内；prepare-park.cmd独立生成fuxing-park.json，不重写原city。先验证源SHA、原公园边界与园内替换ID，再成功创建补充层，最后替换原绿地/池塘。失败保留基础城市。
+- 公园树椅/入口牌是authored，马恩雕像仅源POI坐标；不可声称逐株测绘。地图与景点只移动镜头，到公园入口按钮才显式快速到达；须已ready且停车，车/人候选安全后一次提交，不增加里程或任务进度。R仍回外滩；Bund规划碰撞与计划哈希保持稳定。
