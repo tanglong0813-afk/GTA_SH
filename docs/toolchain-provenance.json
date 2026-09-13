@@ -1,0 +1,28 @@
+{
+  "createdAt": "2026-09-13T11:17:57.1622770+08:00",
+  "purpose": "Shanghai GTA development environment initialization",
+  "python": {
+    "version": "3.13.15",
+    "source": "https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe",
+    "sha256": "EDEC09C4853AEAE9AC36EFB8C9F95B6B8E2FEE65EEE56D9767A8B7C69C574403",
+    "signatureStatus": "Valid",
+    "signer": "CN=Python Software Foundation, O=Python Software Foundation, L=Beaverton, S=Oregon, C=US",
+    "directory": "E:\\DevTools\\Python313"
+  },
+  "archives": [
+    {
+      "file": "blender-5.2.1-windows-x64.zip",
+      "source": "https://download.blender.org/release/Blender5.2/blender-5.2.1-windows-x64.zip",
+      "sha256": "0e631dad7d0cad6d5d18abdd2e2550f6c0213215334eda00ddbd3d22b96ecb2c",
+      "directory": "E:\\DevTools\\blender-5.2.1-windows-x64",
+      "verified": true
+    },
+    {
+      "file": "node-v24.21.0-win-x64.zip",
+      "source": "https://nodejs.org/dist/v24.21.0/node-v24.21.0-win-x64.zip",
+      "sha256": "158f7685b44de51f6c0df1d153526cbcd3e1bc739a8dfc607721cef75de9e541",
+      "directory": "E:\\DevTools\\node-v24.21.0-win-x64",
+      "verified": true
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+numpy>=2.1,<3
+Pillow>=11,<13
+requests>=2.32,<3
+shapely>=2,<3
+pyproj>=3.7,<4
+rasterio>=1.4,<2
+osmium>=4,<5
+overturemaps>=1,<2
+matplotlib>=3.9,<4

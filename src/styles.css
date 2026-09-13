@@ -1,0 +1,105 @@
+:root {
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #e7ecee;
+  background: #101a23;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button { font: inherit; }
+button:focus-visible, a:focus-visible, canvas:focus-visible {
+  outline: 2px solid #9edbcf;
+  outline-offset: 4px;
+}
+
+#app { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 100svh; }
+.project-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  padding: 36px 30px 28px;
+  background: #131f29;
+  border-right: 1px solid #2b3943;
+}
+.project-mark { font-size: 14px; font-weight: 700; letter-spacing: 2px; }
+.project-mark span { color: #79bfb2; margin: 0 6px; }
+.eyebrow { color: #9fadb4; font-size: 12px; letter-spacing: 1px; margin: 0 0 18px; }
+h1 { margin: 0; font-size: 32px; font-weight: 650; line-height: 1.25; letter-spacing: -0.5px; }
+h1 span { display: block; font-size: 24px; margin-top: 9px; font-weight: 450; }
+.project-status { font-size: 13px; line-height: 1.9; color: #a8d6c9; margin: 22px 0 0; }
+h2 { font-size: 12px; letter-spacing: 1px; color: #bdc9ce; font-weight: 500; margin: 0 0 12px; }
+.project-details > p { color: #94a7b1; font-size: 13px; line-height: 1.9; margin: 0 0 22px; }
+dl { margin: 0; font-size: 12px; }
+dl div { display: flex; justify-content: space-between; gap: 20px; padding: 12px 0; border-top: 1px solid #2b3943; }
+dt { color: #94a7b1; }
+dd { margin: 0; }
+.source-link { display: flex; justify-content: space-between; color: #a8d6c9; text-decoration: none; font-size: 12px; margin-top: 20px; }
+.source-link:hover { text-decoration: underline; }
+.panel-footer { margin-top: auto; padding-top: 12px; }
+.panel-footer > p { font-size: 12px; line-height: 1.9; color: #94a7b1; margin: 0 0 20px; }
+.render-status { display: flex; align-items: center; gap: 9px; font-size: 12px; line-height: 1.7; color: #bdc9ce; }
+.status-dot, .scene-dot { width: 6px; height: 6px; border-radius: 50%; background: #d5b776; flex: 0 0 auto; }
+.render-status[data-state="ready"] .status-dot, .scene-dot { background: #89c995; }
+.render-status[data-state="error"] .status-dot { background: #e47d7d; }
+.viewport { position: relative; min-width: 0; height: 100svh; overflow: hidden; }
+#render-canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.viewport-toolbar, .viewport-footer {
+  position: absolute;
+  left: 26px;
+  right: 26px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+.viewport-toolbar { top: 26px; }
+.scene-label { display: flex; gap: 9px; align-items: center; font-size: 12px; color: #bdc9ce; }
+.scene-dot { background: #81c8bd; }
+#reset-view {
+  pointer-events: auto;
+  border: 1px solid #3a505d;
+  background: #182934e6;
+  color: #d7e3e6;
+  border-radius: 6px;
+  padding: 9px 13px;
+  font-size: 12px;
+  cursor: pointer;
+}
+#reset-view:hover { background: #253d49; }
+#reset-view:disabled { opacity: 0.5; cursor: default; }
+.viewport-footer { bottom: 24px; color: #b1bec5; }
+.viewport-footer p { margin: 0; font-size: 12px; line-height: 1.8; }
+.axis-legend { display: flex; gap: 14px; font-family: ui-monospace, monospace; font-size: 12px; }
+.axis-x { color: #e47d7d; }
+.axis-y { color: #89c995; }
+.axis-z { color: #75ade0; }
+
+@media (max-width: 800px) {
+  #app { grid-template-columns: 270px minmax(0, 1fr); }
+  .project-panel { padding: 28px 22px; gap: 28px; }
+  h1 { font-size: 28px; }
+  h1 span { font-size: 21px; }
+  .viewport-toolbar, .viewport-footer { left: 18px; right: 18px; }
+}
+
+@media (max-width: 620px) {
+  #app { display: flex; flex-direction: column; }
+  .project-panel { gap: 24px; border-right: 0; border-bottom: 1px solid #2b3943; padding: 24px; }
+  .project-mark { font-size: 12px; }
+  .intro h1 span { display: inline; font-size: 20px; margin-left: 12px; }
+  .eyebrow { margin-bottom: 12px; }
+  .project-status { margin-top: 14px; }
+  .project-details > p { margin-bottom: 14px; }
+  .panel-footer { padding-top: 0; }
+  .panel-footer > p { margin-bottom: 12px; }
+  .viewport { height: 62svh; min-height: 360px; }
+  .viewport-toolbar { top: 18px; }
+  .viewport-footer { bottom: 18px; }
+  .viewport-footer p { max-width: 230px; }
+}
