@@ -3,13 +3,15 @@ import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'vite';
+import {createServer as createPortProbe} from 'node:net';
 
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/v04');await mkdir(output,{recursive:true});
-const server=await createServer({root,server:{host:'127.0.0.1',port:0,strictPort:true},clearScreen:false});
+const output=resolve(root,'artifacts/v05');await mkdir(output,{recursive:true});
+const probe=createPortProbe();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const testPort=probe.address().port;await new Promise(resolve=>probe.close(resolve));
+const server=await createServer({root,server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
 let browser;
 try{
   console.log('Starting local city preview...');
@@ -140,6 +142,6 @@ try{
   await page.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='gta-shanghai-exploration-v1')throw new DOMException('Test blocked storage','QuotaExceededError');return original.call(this,key,value);};});
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});await page.locator('#mission-start').click();
   assert(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.started));assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.storageAvailable),false);assert.match(await page.locator('#mission-save').innerText(),/本次页面/);assert.deepEqual(errors,[]);
-  const result={status:'passed',version:'0.4.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
+  const result={status:'passed',version:'0.5.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
   await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

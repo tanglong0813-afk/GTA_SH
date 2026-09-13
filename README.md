@@ -1,8 +1,8 @@
 # GTA_SH · 上海黄浦江两岸
 
-当前版本 **v0.4：步行与沿江探索**。在真实 OSM 城市骨架、四座参考地标和驾驶基础上，加入原创人物、第三人称步行/跑步、安全上下车、三站探索和浏览器进度保存。
+当前版本 **v0.5：江畔生活**。补入同一 OSM 快照中的真实滨江步道，加入石板铺装、树木、长椅和八位环境行人。保留驾驶、原创玩家人物、上下车、三站探索和浏览器进度保存。
 
-这些内容仍是逐步开发中的参考重建，尚非摄影级城市。基础建筑的多数高度来自楼层推算或类型估算；人物为轻量程序模型，车流、人群和复杂任务仍待开发。
+这些内容仍是逐步开发中的参考重建，尚非摄影级城市。基础建筑多数高度来自估算；人物和设施使用轻量程序模型，车流、大规模人群和复杂任务仍待开发。
 
 ## 运行与操作
 
@@ -20,8 +20,21 @@
 | R / 回到起点 | 角色和车辆回到中山东一路起始点，保留探索记录 |
 | L / 光照按钮 | 切换白天与黄昏 |
 | 地标按钮、道路搜索、地图 | 定位浏览视角 |
+| 浏览步道 | 观察外滩滨江步道，只移动镜头 |
+| 行人开启 / 行人暂停 | 暂停或恢复环境行人；暂停时隐藏且不阻挡玩家 |
 
-## v0.4 内容
+## v0.5 内容
+
+- 新增独立 `public/city/walkways.json`：503 段步道、447 段安全行人路线、265 块铺装，源文件约 1.82 MB。步道仅选黄浦江附近的公开地面路径，排除桥隧、高架、台阶、受限通行、建筑和水域冲突，保留源 way ID，不补画缺失连接。
+- 502 段步道宽度为估计，1 段来自 OSM 标签。石板材质为程序美术；铺装从源路径范围中扣除机动车道、水域和地面建筑。
+- 85 棵树、32 张长椅，其中 28 处为 OSM 节点位置、89 处为明确标记的程序布置。外滩出生点附近没有源树椅节点，因此此处设施均为程序布置，并为任务点预留通行空间。
+- 八位环境行人在经过净空检查的路线内往返；近玩家、车辆和同行时等待，持续受阻可原路退让。支持暂停/恢复，观察镜头移动不会重置行人。
+- 树木和长椅按距离显示，最多同时显示 64 棵树和 40 张椅子，物理位置不随远处隐藏而消失。八位行人共用 12 个材质，不增加场景灯光。
+- 步道层为可选补充。文件损坏、来源不符或读取超时会退回基础城市，不阻止原有驾驶和探索。
+
+点击“浏览步道”即可看见这轮近景变化；C 返回原来的玩家操控。主滨江步道距离中山东一路出生点约 30 米，可以下车走过去。
+
+## 步行与沿江探索
 
 - 原创 1.75 米人物，30 个网格、1,368 个三角面；按真实移动距离驱动手臂和腿部步态。
 - 步行 2.2 m/s、跑步 4.5 m/s，斜向输入不叠加速度。避让地面建筑、水域、路灯和停放车辆；镜头接近建筑时缩短距离。
@@ -54,6 +67,7 @@
 .\build.cmd
 .\prepare-city.cmd
 .\build-landmarks.cmd
+.\prepare-walkways.cmd
 ```
 
 `prepare-city.cmd` 在候选城市数据通过几何检查后原子替换正式文件，并保留旧版备份。
@@ -68,7 +82,9 @@ $projectTools = Initialize-ProjectToolchain
 & $projectTools.Npm run check:city
 ```
 
-验证包括安全上下车、步行/跑步、真实键盘抵达首点、观察模式不能记任务、存档恢复和写入失败回退，以及地标高度/位置、损坏回退、光照资源稳定性、驾驶/刹车/复位、搜索、缩放和异常数据重试。输出在 `artifacts/v04`。自动检查使用独立浏览器和临时端口。
+`prepare-walkways.cmd` 从现有 PBF 提取步道，完成来源、铺装和通行净距检查后原子发布补充文件；不改变原城市文件。当前数据生成约需数分钟。
+
+`npm run check:city` 回归驾驶、步行、任务、存档和地标；`npm run check:life` 验证步道、设施、环境行人和可选数据失败回退。输出在 `artifacts/v05`。自动检查使用独立浏览器和系统分配的临时端口。
 
 ## 主要入口
 
@@ -81,6 +97,9 @@ $projectTools = Initialize-ProjectToolchain
 - `src/city/walking.ts`、`walking-camera.ts`：步行碰撞、安全上下车和镜头裁剪。
 - `src/city/character-visual.ts`、`waypoint-visual.ts`：人物步态与探索标记。
 - `src/city/exploration.ts`：安全点位规划与顺序进度验证。
+- `scripts/prepare_walkways.py`、`src/city/walkway-data.ts`：步道导出、来源验证和加载退化。
+- `src/city/walkway-visual.ts`、`walkway-props.ts`：石板铺装、树椅资源池和碰撞。
+- `src/city/pedestrians.ts`、`pedestrian-visual.ts`：行人路线、避让和共享人物渲染。
 - `src/city/scene.ts`、`src/main.ts`：场景与交互整合。
 
-来源和边界见 `public/city/ATTRIBUTION.md`、`public/landmarks/ATTRIBUTION.md`、`docs/v04-development.md`；工具环境见 `docs/setup.md`。
+来源和边界见 `public/city/ATTRIBUTION.md`、`public/city/WALKWAYS_ATTRIBUTION.md`、`public/landmarks/ATTRIBUTION.md`、`docs/v05-development.md`；工具环境见 `docs/setup.md`。

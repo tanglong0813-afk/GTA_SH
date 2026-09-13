@@ -1,0 +1,295 @@
+{
+  "version": "0.5.0",
+  "verifiedAt": "2026-09-13T15:46:27.3622428+08:00",
+  "baseCommit": "f92d4fa",
+  "unitTests": {
+    "typescript": 103,
+    "python": 25,
+    "total": 128,
+    "status": "passed"
+  },
+  "productionBuild": "passed",
+  "landmarkGeometrySelfChecks": 4,
+  "walkways": {
+    "sha256": "8b7b83fa2c3f7db97aef6939c2281b1156246feec430f1e4fde487117486ee8f",
+    "bytes": 1820695,
+    "paths": 503,
+    "routes": 447,
+    "surfaces": 265,
+    "sourceTriangles": 8368,
+    "renderedTriangles": 8365,
+    "trees": 85,
+    "benches": 32,
+    "osmProps": 28,
+    "authoredProps": 89,
+    "estimatedWidths": 502,
+    "osmWidths": 1,
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    },
+    "generationSeconds": 169.345,
+    "independentValidationSeconds": 48.785
+  },
+  "cityBrowser": {
+    "status": "passed",
+    "version": "0.5.0",
+    "checkedAt": "2026-09-13T07:42:28.175Z",
+    "counts": {
+      "roads": 6065,
+      "buildings": 11335,
+      "water": 71,
+      "green": 575
+    },
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    },
+    "spawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    },
+    "landmarks": {
+      "loaded": 4,
+      "total": 4,
+      "failed": [],
+      "replacedWhiteboxes": 82,
+      "ids": [
+        "oriental-pearl",
+        "shanghai-tower",
+        "jin-mao",
+        "world-financial-center"
+      ],
+      "bounds": [
+        {
+          "id": "oriental-pearl",
+          "min": [
+            481.68402099609375,
+            0,
+            1274.0389404296875
+          ],
+          "max": [
+            556.6840209960938,
+            468,
+            1349.0389404296875
+          ]
+        },
+        {
+          "id": "shanghai-tower",
+          "min": [
+            1039.0392303466797,
+            0,
+            564.4859886169434
+          ],
+          "max": [
+            1124.6830940246582,
+            632,
+            648.2947158813477
+          ]
+        },
+        {
+          "id": "jin-mao",
+          "min": [
+            1067.968204498291,
+            0,
+            759.6007843017578
+          ],
+          "max": [
+            1126.727840423584,
+            420.5,
+            818.2612762451172
+          ]
+        },
+        {
+          "id": "world-financial-center",
+          "min": [
+            1222.6396350860596,
+            0,
+            682.8035564422607
+          ],
+          "max": [
+            1281.3784313201904,
+            492,
+            741.4304523468018
+          ]
+        }
+      ]
+    },
+    "streets": {
+      "markedRoads": 149,
+      "markingTriangles": 30724,
+      "lampSites": 716,
+      "visibleLamps": 96
+    },
+    "vehicle": {
+      "meshes": 38,
+      "triangles": 792
+    },
+    "character": {
+      "meshes": 30,
+      "triangles": 1368,
+      "height": 1.75,
+      "visible": false
+    },
+    "exploration": {
+      "plan": {
+        "id": "bund-v1-966b4f09",
+        "title": "沿江三站探索",
+        "description": "沿中山东一路步行探访三个视点。到达金色标记附近，按 E 逐站记录。",
+        "stops": [
+          {
+            "id": "bund-stop-1",
+            "title": "沿江起点",
+            "description": "从中山东一路出发，走到金色标记旁，记录今天的第一站。",
+            "x": -304.99349233637986,
+            "z": 746.6283372090595,
+            "roadId": "way/40301368",
+            "radius": 6
+          },
+          {
+            "id": "bund-stop-2",
+            "title": "街角观察",
+            "description": "继续沿街北行，在新的视角驻足，看看街区的轮廓。",
+            "x": -339.94545536773,
+            "z": 809.4574789998898,
+            "roadId": "way/40301368",
+            "radius": 6
+          },
+          {
+            "id": "bund-stop-3",
+            "title": "江岸回望",
+            "description": "抵达最后一站，转动视角，回望走过的沿江街道。",
+            "x": -367.26011674611755,
+            "z": 892.3781509857231,
+            "roadId": "way/40301368",
+            "radius": 6
+          }
+        ]
+      },
+      "persistedProgress": {
+        "version": 1,
+        "planId": "bund-v1-966b4f09",
+        "started": true,
+        "completed": [
+          "bund-stop-1"
+        ]
+      },
+      "blockedSaveHandled": true
+    },
+    "walking": {
+      "walkSpeed": 2.200000000001681,
+      "runSpeed": 4.500000000002124,
+      "parkedVehicleUnchanged": true,
+      "firstPointReachedByKeyboard": true
+    },
+    "stableResources": {
+      "meshes": 1372,
+      "lights": 2,
+      "materials": 61,
+      "textures": 6
+    },
+    "drivingDistanceMetres": 2.5066813469883478,
+    "landmarkButtons": 6,
+    "roadSearchResults": 10,
+    "checks": [
+      "real OSM city and four landmarks",
+      "day/dusk resource stability",
+      "drive/observe controls",
+      "moving exit denied",
+      "safe F exit and nearby entry",
+      "distant F and button entry denied",
+      "camera-relative walk and run",
+      "parked car stays stationary",
+      "observer focus does not teleport walker",
+      "first exploration point reached by real keyboard movement",
+      "observer and distant mission completion denied",
+      "progress survives reload",
+      "blocked localStorage degrades without crash",
+      "search/resize and load error recovery",
+      "no unexpected browser errors"
+    ],
+    "limitations": [
+      "Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark."
+    ]
+  },
+  "cityLifeBrowser": {
+    "status": "passed",
+    "version": "0.5.0",
+    "checkedAt": "2026-09-13T07:36:42.59Z",
+    "walkways": {
+      "available": true,
+      "error": null,
+      "focus": {
+        "x": -273.16413213985624,
+        "z": 740.2741920237272
+      },
+      "stats": {
+        "paths": 503,
+        "pavingTriangles": 8365,
+        "treeSites": 85,
+        "benchSites": 32,
+        "visibleTrees": 33,
+        "visibleBenches": 18
+      }
+    },
+    "pedestrians": {
+      "total": 8,
+      "visibleNearBund": 6,
+      "moved": true,
+      "pausedWithoutChangingPosition": true,
+      "resourcesStable": true
+    },
+    "realWalking": {
+      "reached": true,
+      "arrival": {
+        "x": -273.3826737196894,
+        "z": 739.9495998779515
+      },
+      "target": {
+        "x": -273.16413213985624,
+        "z": 740.2741920237272
+      }
+    },
+    "optionalLayerFailureHandled": true,
+    "unexpectedErrors": []
+  },
+  "review": {
+    "status": "passed",
+    "resolved": "Optional walkway request/body has 15 second timeout; parent cancellation and cleanup preserved",
+    "visuals": [
+      "bund-walkways-day.png",
+      "bund-walkways-dusk.png",
+      "walking-promenade-day.png"
+    ]
+  },
+  "preserved": {
+    "baseCityAndLandmarkData": "git diff --quiet passed",
+    "explorationPlanId": "bund-v1-966b4f09",
+    "spawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    }
+  },
+  "preview": {
+    "url": "http://127.0.0.1:5173/",
+    "httpStatus": 200,
+    "versionObserved": "0.5",
+    "dedicatedBackgroundPid": 4916
+  },
+  "limitations": [
+    "Reference reconstruction with estimated path widths and authored nearby furniture",
+    "Eight simple ambient pedestrians; no traffic or large crowd simulation",
+    "Planar movement, incomplete real terrain and bridge/tunnel elevations",
+    "Not a cross-device performance benchmark"
+  ]
+}

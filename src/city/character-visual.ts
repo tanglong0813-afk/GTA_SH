@@ -1,9 +1,41 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import type { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import type { Scene } from '@babylonjs/core/scene';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import type { Scene } from '@babylonjs/core/scene.js';
+
+export interface CharacterMaterials {
+  skin:StandardMaterial;shirt:StandardMaterial;accent:StandardMaterial;trousers:StandardMaterial;
+  hair:StandardMaterial;face:StandardMaterial;shoe:StandardMaterial;sole:StandardMaterial;
+}
+export interface CharacterMaterialPool { palettes:readonly CharacterMaterials[];materials:readonly StandardMaterial[];dispose():void }
+function makeMaterial(scene:Scene,name:string,color:string,owned:StandardMaterial[]):StandardMaterial {
+  const mat=new StandardMaterial(name,scene);
+  mat.diffuseColor=Color3.FromHexString(color);
+  mat.specularColor.set(.065,.065,.065);
+  mat.useLogarithmicDepth=true;
+  owned.push(mat);
+  return mat;
+}
+
+/** Six shared body materials plus three shirt/accent pairs; the pool owns all twelve. */
+export function createCharacterMaterialPool(scene:Scene):CharacterMaterialPool {
+  const materials:StandardMaterial[]=[];
+  const material=(name:string,color:string)=>makeMaterial(scene,`ambient-${name}`,color,materials);
+  const common={skin:material('warm-skin','#C88B67'),trousers:material('navy-trousers','#293E4B'),
+    hair:material('dark-hair','#302C2A'),face:material('face-details','#31272A'),
+    shoe:material('cream-shoes','#E6DECB'),sole:material('shoe-soles','#536365')};
+  const palettes=[['#328D87','#DE845B'],['#BA705A','#D9C39B'],['#7084A1','#D4B762']].map(([shirt,accent],i)=>({
+    ...common,shirt:material(`shirt-${i}`,shirt),accent:material(`accent-${i}`,accent),
+  }));
+  for(const mat of materials)mat.freeze();
+  let disposed=false;
+  return {palettes:Object.freeze(palettes),materials:Object.freeze(materials),dispose(){
+    if(disposed)return;disposed=true;
+    for(const mat of materials)mat.dispose();
+  }};
+}
 
 export interface CharacterVisual {
   /** Feet at local y=0; faces local +z. Position and heading belong to the caller. */
@@ -24,44 +56,36 @@ interface Limb {
 }
 
 /** Original procedural adult, with authored proportions and no external assets. */
-export function createCharacterVisual(scene: Scene): CharacterVisual {
-  const root = new TransformNode('original-city-walker', scene);
+export function createCharacterVisual(scene: Scene, options: {id?:string;materials?:CharacterMaterials} = {}): CharacterVisual {
+  const prefix=options.id??'walker';
+  const root = new TransformNode(options.id??'original-city-walker', scene);
   const meshes: Mesh[] = [], materials: StandardMaterial[] = [];
   const pivot = (name: string, parent: TransformNode, at: Point3) => {
-    const node = new TransformNode(`walker-${name}`, scene);
+    const node = new TransformNode(`${prefix}-${name}`, scene);
     node.parent = parent; node.position.set(...at);
     return node;
   };
   const hips = pivot('hips', root, [0, 0.88, 0]);
   const upperBody = pivot('upper-body', hips, [0, 0, 0]);
-  const material = (name: string, color: string) => {
-    const mat = new StandardMaterial(`walker-${name}`, scene);
-    mat.diffuseColor = Color3.FromHexString(color);
-    mat.specularColor.set(0.065, 0.065, 0.065);
-    mat.useLogarithmicDepth = true;
-    materials.push(mat);
-    return mat;
+  const material=(name:string,color:string)=>makeMaterial(scene,`${prefix}-${name}`,color,materials);
+  // Borrowed materials stay entirely owned by the caller's pool.
+  const {skin,shirt,accent:coral,trousers,hair,face,shoe,sole}=options.materials??{
+    skin:material('warm-skin','#C88B67'),shirt:material('teal-shirt','#328D87'),accent:material('coral-detail','#DE845B'),
+    trousers:material('navy-trousers','#293E4B'),hair:material('dark-hair','#302C2A'),face:material('face-details','#31272A'),
+    shoe:material('cream-shoes','#E6DECB'),sole:material('shoe-soles','#536365'),
   };
-  const skin = material('warm-skin', '#C88B67');
-  const shirt = material('teal-shirt', '#328D87');
-  const coral = material('coral-detail', '#DE845B');
-  const trousers = material('navy-trousers', '#293E4B');
-  const hair = material('dark-hair', '#302C2A');
-  const face = material('face-details', '#31272A');
-  const shoe = material('cream-shoes', '#E6DECB');
-  const sole = material('shoe-soles', '#536365');
   const own = (mesh: Mesh, mat: StandardMaterial, parent: TransformNode, at: Point3) => {
     mesh.parent = parent; mesh.position.set(...at); mesh.material = mat;
     mesh.isPickable = false; meshes.push(mesh);
     return mesh;
   };
   const box = (name: string, size: Point3, at: Point3, mat: StandardMaterial, parent = upperBody) =>
-    own(MeshBuilder.CreateBox(`walker-${name}`, { width: size[0], height: size[1], depth: size[2] }, scene), mat, parent, at);
+    own(MeshBuilder.CreateBox(`${prefix}-${name}`, { width: size[0], height: size[1], depth: size[2] }, scene), mat, parent, at);
   const round = (name: string, size: Point3, at: Point3, mat: StandardMaterial, parent = upperBody, segments = 4) =>
-    own(MeshBuilder.CreateSphere(`walker-${name}`, { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments }, scene), mat, parent, at);
+    own(MeshBuilder.CreateSphere(`${prefix}-${name}`, { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments }, scene), mat, parent, at);
   const tapered = (name: string, height: number, top: number, bottom: number, depthScale: number,
     at: Point3, mat: StandardMaterial, parent = upperBody) => {
-    const mesh = own(MeshBuilder.CreateCylinder(`walker-${name}`, {
+    const mesh = own(MeshBuilder.CreateCylinder(`${prefix}-${name}`, {
       height, diameterTop: top, diameterBottom: bottom, tessellation: 8, subdivisions: 1,
     }, scene), mat, parent, at);
     mesh.scaling.z = depthScale;

@@ -1,6 +1,6 @@
 {
   "name": "gta-shanghai",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,7 +13,8 @@
     "check:environment": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-environment.ps1",
     "check:browser": "node scripts/check-browser.mjs",
     "test": "node --test --test-isolation=none tests/*.test.ts",
-    "check:city": "node scripts/check-city.mjs"
+    "check:city": "node scripts/check-city.mjs",
+    "check:life": "node scripts/check-life.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "8.56.2",

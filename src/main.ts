@@ -8,7 +8,7 @@ if (!app) throw new Error('页面缺少应用容器');
 app.innerHTML = `
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="上海 GTA 首页"><span class="brand-symbol">沪</span><span>SHANGHAI<span class="brand-sub">OPEN CITY / GTA SH</span></span></a>
-    <div class="edition"><span class="signal-dot"></span>步行与探索 · v0.4</div>
+    <div class="edition"><span class="signal-dot"></span>江畔生活 · v0.5</div>
     <h1>沿江而行<span>黄浦江两岸</span></h1>
     <p class="intro">从外滩到陆家嘴，沿江看见上海。</p>
     <div class="mode-switch" aria-label="控制模式">
@@ -22,6 +22,7 @@ app.innerHTML = `
       <div id="search-results" class="search-results" hidden></div>
     </section>
     <section class="mission-card" aria-labelledby="mission-title"><div class="mission-heading"><h2 id="mission-title">沿江初行</h2><span id="mission-progress">0 / 3</span></div><p id="mission-description">步行记录三个沿江视点，给这座城市留一段自己的脚印。</p><p id="mission-distance">正在寻找安全的沿江点位…</p><div class="mission-actions"><button id="mission-start" type="button" disabled>开始探索</button><button id="mission-focus" type="button" disabled>查看视点</button><button id="mission-interact" type="button" hidden disabled>记录视点 <kbd>E</kbd></button></div><button id="mission-restart" class="mission-restart" type="button" hidden>重新探索</button><small id="mission-save">进度保存在当前浏览器</small></section>
+    <section class="life-card" aria-labelledby="life-title"><h2 id="life-title">走近江畔</h2><p id="life-status">正在展开滨江步道…</p><div class="life-actions"><button id="promenade-focus" type="button" disabled>浏览步道 ↗</button><button id="city-life" type="button" aria-pressed="true" disabled>行人开启</button></div></section>
     <section class="places-section" aria-labelledby="places-title"><div class="section-heading"><h2 id="places-title">沿岸坐标</h2><span>OSM</span></div><div id="places" class="places"><p class="muted">正在读取地图中的真实名称…</p></div></section>
     <section class="map-section" aria-labelledby="map-title"><div class="section-heading"><h2 id="map-title">城区概览</h2><span>N ↑</span></div><canvas id="mini-map" aria-label="上海核心区域地图，点击定位浏览视角" width="520" height="360"></canvas><p class="map-note">橙点：当前角色 · 白点：停车位置 · 金圈：视点</p></section>
     </div><div class="data-summary"><div><strong id="building-count">—</strong><span>建筑对象</span></div><div><strong id="road-count">—</strong><span>道路片段</span></div><div><strong id="water-count">—</strong><span>水域</span></div></div>
@@ -35,7 +36,7 @@ app.innerHTML = `
     <div class="walking-card" hidden><strong id="walking-status">步行探索</strong><span id="vehicle-distance"></span></div>
     <div id="mission-prompt" class="mission-prompt" hidden>按 E 记录沿江视点</div>
     <div class="world-bottom"><p id="control-help">拖拽旋转 · 滚轮缩放 · 点击地图定位</p><span>参考地标 / 程序街景</span></div>
-    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 03</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
+    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 05</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
   <dialog id="data-dialog"><button id="close-dialog" class="dialog-close" type="button" aria-label="关闭数据说明">×</button><p class="edition">DATA / PROVENANCE</p><h2>真实数据，明确边界。</h2><p>城市主体来自 OSM 轮廓，四座地标采用有来源的参考重建；立面、车辆和街景是程序化美术，完整高还原与交通模拟仍在推进。</p><dl id="source-details"></dl><ul id="limitations"></ul><p class="dialog-footnote">楼高标记区分 OSM 高度、楼层推算和类型估算。数据快照时间不等于每个建筑的测绘日期。</p></dialog>
@@ -152,7 +153,7 @@ function fillDetails() {
   const details = $('#source-details'); details.replaceChildren();
   for (const [label,value] of [ ['数据源',city.meta.source.attribution],['快照',city.meta.source.snapshot],['建筑高度来源',Object.entries(city.meta.heightSources).map(([key,n])=>`${({osm_height:'OSM 高度',levels_estimate:'楼层推算',type_estimate:'类型估算'} as Record<string,string>)[key]??key} ${n.toLocaleString('zh-CN')}`).join(' / ')],['坐标','EPSG:32651 · 原点 '+city.meta.originWgs84.join(', ')],['SHA256',city.meta.source.sha256] ]) { const row=document.createElement('div');const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=value;row.append(dt,dd);details.append(row); }
   const limitations=$('#limitations');limitations.replaceChildren();
-  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','人物为原创轻量模型，采用简化步态与平面碰撞；沿江视点属于游戏任务，不是实测设施。当前尚无车流和环境人群。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
+  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。新增步道中心线来自同一 OSM 快照，缺少宽度标签时采用估计。树椅包含 OSM 点位及程序布置，外滩近景设施为程序美术。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','人物为原创轻量模型，步道上有少量环境行人，采用简化往返和避让；沿江视点属于游戏任务。目前尚无车流。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
   for(const text of notes){const li=document.createElement('li');li.textContent=text;limitations.append(li);}
 }
 function makePlaceButton(item: {name:string;x:number;z:number;kind?:string}) {
@@ -170,6 +171,10 @@ function populatePlaces() {
 }
 function updateHud() {
   if(!view)return;const state=view.getState();const driving=state.mode==='drive',walking=state.mode==='walk';
+  $<HTMLButtonElement>('#promenade-focus').disabled=!state.walkways.focus;
+  $<HTMLButtonElement>('#city-life').disabled=!state.pedestrians.total;
+  $('#city-life').setAttribute('aria-pressed',String(state.pedestrians.enabled));$('#city-life').textContent=state.pedestrians.enabled?'行人开启':'行人暂停';
+  $('#life-status').textContent=state.walkways.available?'沿着石板步道，看看江畔日常。':'步道补充内容暂不可用，仍可自由游览城市。';
   $('#observe-mode').setAttribute('aria-pressed',String(state.mode==='observe'));$('#drive-mode').setAttribute('aria-pressed',String(driving));$('#walk-mode').setAttribute('aria-pressed',String(walking));
   $('.speed-card').hidden=!driving;$('.walking-card').hidden=!walking;$('#speed-value').textContent=Math.round(Math.abs(state.speed)*3.6).toString();$('#view-label').textContent=driving?'驾驶模式':walking?'步行探索':'城市浏览';
   $('#vehicle-action-label').textContent=state.controlMode==='drive'?'下车步行':'上车驾驶';$('#walking-status').textContent=state.speed>3?'沿江奔跑':state.speed>.1?'步行探索':'驻足片刻';$('#vehicle-distance').textContent=state.interaction.canEnter?'按 F 上车':`车辆 ${Math.round(state.interaction.vehicleDistance)} 米`;
@@ -201,6 +206,8 @@ listen($('#mission-interact'),'click',()=>{recordExploration();canvas.focus();})
 listen($('#mission-focus'),'click',()=>{if(explorationPlan&&explorationProgress){const stop=currentStop(explorationPlan,explorationProgress);if(stop)focus(stop.x,stop.z,130);}});
 listen($('#mission-restart'),'click',()=>{if(explorationPlan){explorationProgress=freshExploration(explorationPlan);saveExploration();refreshDestination();updateExploration();}});
 listen($('#lighting-button'),'click',toggleLighting);
+listen($('#city-life'),'click',()=>{if(view){view.setCityLife(!view.getState().pedestrians.enabled);canvas.focus();updateHud();}});
+listen($('#promenade-focus'),'click',()=>{view?.focusWalkways();canvas.focus();updateHud();});
 listen($('#overview-button'),'click',()=>{if(city){const b=city.meta.bounds;focus((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2,Math.max(b.maxX-b.minX,b.maxZ-b.minZ)*.85);}});
 listen($('#reset-button'),'click',()=>{view?.resetVehicle();notify('已回到起始道路，探索记录保留');canvas.focus();});
 listen($('#details-button'),'click',()=>{view?.setMode('observe');updateHud();dialog.showModal();});listen($('#close-dialog'),'click',()=>dialog.close());listen(retry,'click',()=>void boot());

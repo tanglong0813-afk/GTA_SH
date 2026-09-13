@@ -17,6 +17,10 @@ import {createWalker,stepWalker,findVehicleExit,canEnterVehicle,isWalkerPosition
 import {createCharacterVisual} from './character-visual.ts';
 import {createWaypointVisual} from './waypoint-visual.ts';
 import {clipCameraPosition} from './walking-camera.ts';
+import {loadWalkwayData} from './walkway-data.ts';
+import {createWalkwayVisual} from './walkway-visual.ts';
+import {createPedestrianRoutes,createPedestrians,stepPedestrians,isPedestrianBlocking} from './pedestrians.ts';
+import {createPedestrianVisual} from './pedestrian-visual.ts';
 
 export type CityMode = 'observe' | 'drive' | 'walk';
 export interface CityState {
@@ -26,6 +30,8 @@ export interface CityState {
   interaction:{canExit:boolean;canEnter:boolean;vehicleDistance:number};
   landmarks:{loaded:number;total:number;failed:string[];replacedWhiteboxes:number;ids:string[];bounds:LandmarkAssets['worldBounds']};
   streets:StreetDetails['stats'];vehicle:VehicleVisual['stats'];character:{meshes:number;triangles:number;height:number;visible:boolean};
+  walkways:{available:boolean;error:string|null;focus:{x:number;z:number}|null;stats:ReturnType<typeof createWalkwayVisual>['stats']|null};
+  pedestrians:{enabled:boolean;total:number;visible:number;moving:number;positions:Array<{id:string;x:number;z:number;speed:number;distance:number;waiting:number}>};
   render:{meshes:number;lights:number;materials:number;textures:number};
 }
 export interface CityView {
@@ -34,6 +40,8 @@ export interface CityView {
   canStand(x:number,z:number):boolean;
   setDestination(point:{x:number;z:number}|null):void;
   setLighting(mode: LightingMode): void;
+  setCityLife(enabled:boolean):void;
+  focusWalkways():boolean;
   focus(x: number, z: number, radius?: number): void;
   resetVehicle(): void;
   getState():CityState;
@@ -49,12 +57,14 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
   let scene: Scene | undefined;
   let look:CityLook|undefined,assets:LandmarkAssets|undefined,streets:StreetDetails|undefined,visual:VehicleVisual|undefined;
   let character:ReturnType<typeof createCharacterVisual>|undefined,waypoint:ReturnType<typeof createWaypointVisual>|undefined;
+  let walkways:ReturnType<typeof createWalkwayVisual>|undefined,population:ReturnType<typeof createPedestrianVisual>|undefined;
   let removeListeners = () => {};
   try {
     scene = new Scene(engine);
     const cityScene = scene;
     const cityLook=createCityLook(scene);look=cityLook;
     const landmarkAssets=await loadLandmarkAssets(scene,data,material=>cityLook.applyImportedMaterial(material),signal);assets=landmarkAssets;
+    const walkwayLayer=await loadWalkwayData(data,signal);
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     const materials=cityLook.materials;
     const bounds = data.meta.bounds;
@@ -107,6 +117,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
 
     const collision = createCityCollision(data);
     const streetDetails=createStreetDetails(scene,data,collision);streets=streetDetails;
+    const walkwayVisual=walkwayLayer.data?createWalkwayVisual(scene,walkwayLayer.data):null;walkways=walkwayVisual??undefined;
     const vehicleVisual=createCityVehicle(scene);visual=vehicleVisual;const car=vehicleVisual.root;
     const characterVisual=createCharacterVisual(scene);character=characterVisual;characterVisual.setVisible(false);
     const destinationVisual=createWaypointVisual(scene);waypoint=destinationVisual;
@@ -117,7 +128,22 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     // Elevated building parts should not become invisible walls at foot level.
     const walkCollision=createCityCollision({...data,roads:data.roads.filter(road=>road.bridge),buildings:data.buildings.filter(building=>building.minHeight<2)});
     const cameraCollision=createCityCollision({...data,roads:[],water:[],buildings:data.buildings.filter(building=>building.minHeight<4&&building.height>1)});
-    const walkBlocked=(x:number,z:number)=>walkCollision.blocked(x,z)||streetDetails.blocked(x,z)||isParkedVehicleBlocking(x,z,vehicle);
+    const staticPeopleBlocked=(x:number,z:number)=>walkCollision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z);
+    const pedestrianRoutes=createPedestrianRoutes(walkwayLayer.data?.routes??[],data.spawn,staticPeopleBlocked);
+    let people=createPedestrians(pedestrianRoutes,staticPeopleBlocked),lifeEnabled=true;
+    const suppressedPeople=new Set<string>();
+    const activePeople=()=>suppressedPeople.size?people.filter(person=>!suppressedPeople.has(person.id)):people;
+    const peopleVisual=people.length?createPedestrianVisual(scene,pedestrianRoutes,people):null;population=peopleVisual??undefined;
+    const walkBlocked=(x:number,z:number)=>staticPeopleBlocked(x,z)||isParkedVehicleBlocking(x,z,vehicle)||(lifeEnabled&&isPedestrianBlocking(activePeople(),x,z));
+    let promenadeFocus:{x:number;z:number}|null=null,focusGap=Infinity;
+    for(const path of walkwayLayer.data?.paths??[]){
+      if(path.sourceId!=='way/909084827')continue;
+      for(let i=1;i<path.points.length;i++){const[ax,az]=path.points[i-1],[bx,bz]=path.points[i];const dx=bx-ax,dz=bz-az,length=dx*dx+dz*dz;
+        if(!length)continue;const t=Math.max(0,Math.min(1,((data.spawn.x-ax)*dx+(data.spawn.z-az)*dz)/length));const x=ax+dx*t,z=az+dz*t,gap=Math.hypot(x-data.spawn.x,z-data.spawn.z);
+        if(gap<focusGap&&!staticPeopleBlocked(x,z)){promenadeFocus={x,z};focusGap=gap;}
+      }
+    }
+    promenadeFocus??=walkwayVisual?.focus??null;
     let mode: CityMode = 'observe', ready = false, disposed = false;
     const keys = new Set<string>();
     let roadName = data.roads.find(road => road.id === data.spawn.roadId)?.name || '未命名道路';
@@ -141,7 +167,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       walkingEye.set(walker.x-sx*distance,1.45+5*Math.sin(walkPitch),walker.z-cz*distance);
       if(!snap)Vector3.LerpToRef(walkCamera.position,walkingEye,1-Math.exp(-dt*12),walkingEye);
       // Clip the final smoothed eye: interpolation can cross a building corner.
-      const safeEye=clipCameraPosition(walker,walkingEye,cameraCollision.blocked);
+      const safeEye=clipCameraPosition(walker,walkingEye,(x,z)=>cameraCollision.blocked(x,z)||!!walkwayVisual?.blocked(x,z));
       walkCamera.position.set(safeEye.x,safeEye.y,safeEye.z);
       walkingTarget.set(walker.x+sx*1.2,1.3,walker.z+cz*1.2);walkCamera.setTarget(walkingTarget);
     };
@@ -212,7 +238,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       if (mode === 'drive') {
         const pressed = (a: string, b: string) => keys.has(a) || keys.has(b) ? 1 : 0;
         const before=vehicle;
-        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, (x,z)=>collision.blocked(x,z)||streetDetails.blocked(x,z));
+        vehicle = stepVehicle(vehicle, { throttle: pressed('KeyW', 'ArrowUp') - pressed('KeyS', 'ArrowDown'), steer: pressed('KeyD', 'ArrowRight') - pressed('KeyA', 'ArrowLeft'), brake: keys.has('Space') }, dt, (x,z)=>collision.blocked(x,z)||streetDetails.blocked(x,z)||!!walkwayVisual?.blocked(x,z)||(lifeEnabled&&isPedestrianBlocking(activePeople(),x,z,2.8)));
         vehicleVisual.update((vehicle.distance-before.distance)*Math.sign(vehicle.speed||before.speed),vehicle.speed);
         updateCar(); updateCamera(dt);
       }
@@ -222,7 +248,13 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
         characterVisual.update(walker.distance-before.distance,walker.speed,dt);updatePerson();updateWalkingCamera(dt);
       }else if(controlMode==='walk'){characterVisual.update(0,0,dt);}
       const actor=controlMode==='walk'?walker:vehicle;
-      streetDetails.update(mode==='observe'?{x:observe.target.x,z:observe.target.z}:actor,cityLook.getMode());
+      const detailFocus=mode==='observe'?{x:observe.target.x,z:observe.target.z}:actor;
+      streetDetails.update(detailFocus,cityLook.getMode());walkwayVisual?.update(detailFocus,cityLook.getMode());
+      if(lifeEnabled){
+        people=stepPedestrians(people,pedestrianRoutes,dt,{player:controlMode==='walk'?walker:null,vehicle,blocked:staticPeopleBlocked});
+        for(const person of people){if(suppressedPeople.has(person.id)&&(controlMode!=='walk'||Math.hypot(person.x-walker.x,person.z-walker.z)>1.5)&&Math.hypot(person.x-vehicle.x,person.z-vehicle.z)>4)suppressedPeople.delete(person.id);}
+      }
+      peopleVisual?.update(activePeople(),dt,detailFocus,lifeEnabled);
       nextRoadCheck -= dt;
       if (nextRoadCheck <= 0) { roadName = collision.nearestRoad(actor.x,actor.z)?.road.name || '未命名道路'; nextRoadCheck = 0.25; }
       cityScene.render();
@@ -231,6 +263,15 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       setMode, resetVehicle,toggleVehicle,
       canStand:(x,z)=>isWalkerPositionClear(x,z,(px,pz)=>walkCollision.blocked(px,pz)||streetDetails.blocked(px,pz)),
       setDestination:point=>destinationVisual.setTarget(point),
+      setCityLife(enabled){
+        if(disposed||lifeEnabled===enabled)return;lifeEnabled=enabled;
+        if(enabled){for(const person of people){if((controlMode==='walk'&&Math.hypot(person.x-walker.x,person.z-walker.z)<1.5)||Math.hypot(person.x-vehicle.x,person.z-vehicle.z)<4)suppressedPeople.add(person.id);}}
+        peopleVisual?.update(activePeople(),0,controlMode==='walk'?walker:vehicle,enabled);
+      },
+      focusWalkways(){
+        if(disposed||!promenadeFocus)return false;setMode('observe');viewName='外滩滨江步道';
+        observe.setTarget(new Vector3(promenadeFocus.x,1.2,promenadeFocus.z));observe.radius=65;observe.beta=1.18;observe.alpha=-2.1;return true;
+      },
       setLighting(next){if(!disposed){cityLook.setMode(next);vehicleVisual.setMode(next);streetDetails.update(mode==='observe'?{x:observe.target.x,z:observe.target.z}:controlMode==='walk'?walker:vehicle,next);}},
       focus(x, z, radius = 1000) {
         if (disposed || !Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -243,15 +284,15 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
         observe.radius = Math.max(30, Math.min(observe.upperRadiusLimit!,landmark?.view.radius??(Number.isFinite(radius)?radius:1000)));
         observe.beta = landmark?1.02:.85;
       },
-      getState: () => {const actor=controlMode==='walk'?walker:vehicle;return {mode,controlMode,x:actor.x,z:actor.z,yaw:actor.yaw,speed:actor.speed,vehiclePosition:{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:vehicle.speed},walker:{...walker,cameraYaw:walkCameraYaw,cameraPosition:{x:walkCamera.position.x,y:walkCamera.position.y,z:walkCamera.position.z}},interaction:{canExit:Math.abs(vehicle.speed)<=.6&&!!findVehicleExit(vehicle,walkBlocked),canEnter:canEnterVehicle(walker,vehicle),vehicleDistance:Math.hypot(walker.x-vehicle.x,walker.z-vehicle.z)},roadName,viewName,ready:ready&&!disposed,lighting:cityLook.getMode(),landmarks:{loaded:landmarkAssets.loaded.length,total:4,failed:[...landmarkAssets.failed],replacedWhiteboxes:landmarkAssets.excludedIds.size,ids:landmarkAssets.loaded.map(model=>model.id),bounds:landmarkAssets.worldBounds},streets:streetDetails.stats,vehicle:vehicleVisual.stats,character:{...characterVisual.stats,visible:controlMode==='walk'},render:{meshes:cityScene.meshes.length,lights:cityScene.lights.length,materials:cityScene.materials.length,textures:cityScene.textures.length}};},
+      getState: () => {const actor=controlMode==='walk'?walker:vehicle;return {mode,controlMode,x:actor.x,z:actor.z,yaw:actor.yaw,speed:actor.speed,vehiclePosition:{x:vehicle.x,z:vehicle.z,yaw:vehicle.yaw,speed:vehicle.speed},walker:{...walker,cameraYaw:walkCameraYaw,cameraPosition:{x:walkCamera.position.x,y:walkCamera.position.y,z:walkCamera.position.z}},interaction:{canExit:Math.abs(vehicle.speed)<=.6&&!!findVehicleExit(vehicle,walkBlocked),canEnter:canEnterVehicle(walker,vehicle),vehicleDistance:Math.hypot(walker.x-vehicle.x,walker.z-vehicle.z)},roadName,viewName,ready:ready&&!disposed,lighting:cityLook.getMode(),landmarks:{loaded:landmarkAssets.loaded.length,total:4,failed:[...landmarkAssets.failed],replacedWhiteboxes:landmarkAssets.excludedIds.size,ids:landmarkAssets.loaded.map(model=>model.id),bounds:landmarkAssets.worldBounds},walkways:{available:!!walkwayLayer.data,error:walkwayLayer.error,focus:promenadeFocus,stats:walkwayVisual?.stats??null},pedestrians:{enabled:lifeEnabled,total:people.length,visible:peopleVisual?.stats.visible??0,moving:peopleVisual?.stats.moving??0,positions:people.map(p=>({id:p.id,x:p.x,z:p.z,speed:p.speed,distance:p.distance,waiting:p.waiting}))},streets:streetDetails.stats,vehicle:vehicleVisual.stats,character:{...characterVisual.stats,visible:controlMode==='walk'},render:{meshes:cityScene.meshes.length,lights:cityScene.lights.length,materials:cityScene.materials.length,textures:cityScene.textures.length}};},
       dispose() {
         if (disposed) return;
         disposed = true; ready = false; canvas.dataset.engineReady = 'false';
-        removeListeners(); engine.stopRenderLoop(); observe.detachControl();characterVisual.dispose();destinationVisual.dispose();streetDetails.dispose();vehicleVisual.dispose();landmarkAssets.dispose();cityLook.dispose();cityScene.dispose(); engine.dispose();
+        removeListeners(); engine.stopRenderLoop(); observe.detachControl();peopleVisual?.dispose();walkwayVisual?.dispose();characterVisual.dispose();destinationVisual.dispose();streetDetails.dispose();vehicleVisual.dispose();landmarkAssets.dispose();cityLook.dispose();cityScene.dispose(); engine.dispose();
       },
     };
   } catch (error) {
-    removeListeners();character?.dispose();waypoint?.dispose();streets?.dispose();visual?.dispose();assets?.dispose();look?.dispose();scene?.dispose(); engine.dispose();
+    removeListeners();population?.dispose();walkways?.dispose();character?.dispose();waypoint?.dispose();streets?.dispose();visual?.dispose();assets?.dispose();look?.dispose();scene?.dispose(); engine.dispose();
     throw error;
   }
 }
