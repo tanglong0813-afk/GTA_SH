@@ -115,6 +115,7 @@ export function createStreetDetails(scene: Scene, data: CityData, collision: Cit
   const yellow = material('street-paint-yellow', '#D9A83D');
   const steel = material('street-lamp-steel', '#566065');
   const cap = material('street-lamp-lens', '#E1D7B6');
+  cap.unfreeze(); // Lens emission changes at runtime; its uniforms must stay live.
   const tiles = new Map<string, MarkingTile>();
   for (const mark of plan.markings) {
     const x = Math.floor((mark.a[0] + mark.b[0]) / 2 / TILE_SIZE) * TILE_SIZE;
@@ -157,7 +158,6 @@ export function createStreetDetails(scene: Scene, data: CityData, collision: Cit
       if (mode !== currentMode) {
         cap.unfreeze();
         cap.emissiveColor = mode === 'dusk' ? new Color3(1, 0.64, 0.25) : Color3.Black();
-        cap.freeze();
         currentMode = mode;
       }
       if (focus.x === lastFocus.x && focus.z === lastFocus.z) return;

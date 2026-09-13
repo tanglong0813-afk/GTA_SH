@@ -133,10 +133,10 @@ export function createCityVehicle(scene: Scene): VehicleVisual {
     head.unfreeze(); tail.unfreeze();
     head.emissiveColor.set(mode === 'dusk' ? 0.82 : 0.12, mode === 'dusk' ? 0.73 : 0.11, mode === 'dusk' ? 0.47 : 0.08);
     tail.emissiveColor.set(mode === 'dusk' ? 0.46 : 0.12, 0.02, 0.012);
-    head.freeze(); tail.freeze();
+    // These lens colours change with lighting; keep their GPU uniforms live.
   };
   setMode(mode);
-  for (const mat of ownedMaterials) mat.freeze();
+  for (const mat of ownedMaterials) if(mat!==head&&mat!==tail)mat.freeze();
   const stats = { meshes: meshes.length, triangles: meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0) };
   return {
     root, stats, setMode,

@@ -9,7 +9,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/v05');await mkdir(output,{recursive:true});
+const output=resolve(root,'artifacts/v06');await mkdir(output,{recursive:true});
 const probe=createPortProbe();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const testPort=probe.address().port;await new Promise(resolve=>probe.close(resolve));
 const server=await createServer({root,server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
 let browser;
@@ -25,6 +25,7 @@ try{
   console.log('Waiting for city geometry and WebGL...');
   await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
   await page.locator('#loading-cover').waitFor({state:'hidden',timeout:15000});
+  await page.locator('#light-day').click();await page.waitForTimeout(400);
   const baseline=await page.evaluate(()=>({state:window.__GTA_SH__.state,counts:window.__GTA_SH__.counts,source:window.__GTA_SH__.source,spawn:window.__GTA_SH__.spawn}));
   console.log('City ready:',JSON.stringify(baseline.counts));
   assert(baseline.counts.roads>0&&baseline.counts.buildings>0&&baseline.counts.water>0);
@@ -41,7 +42,7 @@ try{
   const resourcesBefore=await page.evaluate(()=>window.__GTA_SH__.state.render);
   for(let i=0;i<6;i++){await page.keyboard.press('l');await page.waitForTimeout(80);}
   const resourcesAfter=await page.evaluate(()=>window.__GTA_SH__.state.render);assert.equal(resourcesAfter.lights,2);assert.equal(resourcesAfter.materials,resourcesBefore.materials);assert.equal(resourcesAfter.meshes,resourcesBefore.meshes);
-  await page.keyboard.press('l');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.lighting),'day');
+  await page.locator('#light-day').click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.lighting),'day');
   await page.getByRole('button',{name:'开始驾驶',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'drive');
   await page.keyboard.down('w');await page.waitForTimeout(1800);await page.keyboard.up('w');
@@ -57,7 +58,7 @@ try{
   const reset=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.hypot(reset.x-baseline.spawn.x,reset.z-baseline.spawn.z)<.01);assert.equal(reset.speed,0);
   await page.keyboard.press('c');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');
   const places=page.locator('#places .place-button');const placeCount=await places.count();
-  if(placeCount){await places.first().click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-dusk.png'),fullPage:true});await page.keyboard.press('l');await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-day.png'),fullPage:true});}
+  if(placeCount){await places.first().click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-dusk.png'),fullPage:true});await page.locator('#light-day').click();await page.waitForTimeout(250);await page.screenshot({path:resolve(output,'oriental-pearl-day.png'),fullPage:true});}
   await page.locator('#place-search').fill('路');await page.locator('#search-results').waitFor({state:'visible'});
   const queryMatches=await page.locator('#search-results .place-button').count();assert(queryMatches>0,'OSM road-name search should return results');
   await page.locator('#search-results .place-button').first().click();
@@ -142,6 +143,6 @@ try{
   await page.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='gta-shanghai-exploration-v1')throw new DOMException('Test blocked storage','QuotaExceededError');return original.call(this,key,value);};});
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});await page.locator('#mission-start').click();
   assert(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.started));assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.storageAvailable),false);assert.match(await page.locator('#mission-save').innerText(),/本次页面/);assert.deepEqual(errors,[]);
-  const result={status:'passed',version:'0.5.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
+  const result={status:'passed',version:'0.6.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
   await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

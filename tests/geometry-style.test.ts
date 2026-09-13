@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildCityGeometry} from '../src/city/geometry.ts';
+import type {CityData} from '../src/city/types.ts';
+function fixture():CityData{return {buildings:[{id:'way/office',name:'',kind:'office',height:80,minHeight:0,heightSource:'osm_height',rings:[[[0,0],[20,0],[20,20],[0,20],[0,0]]],roof:[[[0,0],[20,0],[20,20]],[[0,0],[20,20],[0,20]]]}],roads:[],water:[{id:'water',name:'',rings:[],triangles:[[[30,30],[40,30],[30,40]]]}],green:[],land:[]} as unknown as CityData;}
+test('high office geometry is assigned a glass style while source coordinates stay unchanged',()=>{const city=fixture(),before=JSON.stringify(city);const tiles=buildCityGeometry(city);const building=tiles.filter(tile=>tile.kind==='building');assert(building.length);assert(building.every(tile=>(tile as any).style==='glass'));assert.equal(JSON.stringify(city),before);assert.equal(Math.max(...building.flatMap(tile=>tile.positions.filter((_n,i)=>i%3===1))),80);});
+test('roof texels and water geometry retain their original data conventions',()=>{const tiles=buildCityGeometry(fixture()),building=tiles.find(tile=>tile.kind==='building')!,water=tiles.find(tile=>tile.kind==='water')!;assert.deepEqual(building.uvs.slice(0,12),Array(12).fill(0));assert.equal(water.indices.length,3);assert.equal((water as any).style,undefined);assert(water.positions.filter((_n,i)=>i%3===1).every(y=>y===.015));});

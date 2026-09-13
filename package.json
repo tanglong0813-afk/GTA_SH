@@ -1,6 +1,6 @@
 {
   "name": "gta-shanghai",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -14,7 +14,8 @@
     "check:browser": "node scripts/check-browser.mjs",
     "test": "node --test --test-isolation=none tests/*.test.ts",
     "check:city": "node scripts/check-city.mjs",
-    "check:life": "node scripts/check-life.mjs"
+    "check:life": "node scripts/check-life.mjs",
+    "check:night": "node scripts/check-night.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "8.56.2",

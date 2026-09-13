@@ -1,8 +1,8 @@
 # GTA_SH · 上海黄浦江两岸
 
-当前版本 **v0.5：江畔生活**。补入同一 OSM 快照中的真实滨江步道，加入石板铺装、树木、长椅和八位环境行人。保留驾驶、原创玩家人物、上下车、三站探索和浏览器进度保存。
+当前版本 **v0.6：霓虹夜城**。默认进入赛博朋克夜景，首批细化外滩和陆家嘴48栋建筑的75个立面，加入立体窗框、檐线、底商、窗内剪影和霓虹招牌。保留城市数据、四座地标、驾驶、步行、环境行人与探索存档。
 
-这些内容仍是逐步开发中的参考重建，尚非摄影级城市。基础建筑多数高度来自估算；人物和设施使用轻量程序模型，车流、大规模人群和复杂任务仍待开发。
+当前是源轮廓上的风格化重建，尚非摄影级实景复刻。楼高来源仍保留原有标签/估算区别；新增饰件、霓虹文字和店名是原创游戏美术。未纳入首批细化的建筑使用三类程序立面材质。
 
 ## 运行与操作
 
@@ -18,12 +18,23 @@
 | 空格 | 驾驶模式刹车 |
 | 开始探索 → E | 步行抵达金色视点后记录，依次完成三站 |
 | R / 回到起点 | 角色和车辆回到中山东一路起始点，保留探索记录 |
-| L / 光照按钮 | 切换白天与黄昏 |
+| L / 光照按钮 | 循环切换夜景 → 白天 → 黄昏 |
+| 左侧白天 / 黄昏 / 赛博夜景 | 直接选择光照模式 |
+| 走近霓虹街区 | 切到夜景并斜向观察外滩精细立面，只移动镜头 |
 | 地标按钮、道路搜索、地图 | 定位浏览视角 |
 | 浏览步道 | 观察外滩滨江步道，只移动镜头 |
 | 行人开启 / 行人暂停 | 暂停或恢复环境行人；暂停时隐藏且不阻挡玩家 |
 
-## v0.5 内容
+## v0.6 精细建筑与夜景
+
+- 首批48栋、75个临街立面，共1,983组窗格、125块横/竖招牌。范围优先外滩出生点周边，同时覆盖陆家嘴核心部分建筑。
+- 立体窗框、窗台、层间檐线、基座、底商门窗、遮雨棚、少量高处设备；窗内增加窗帘、百叶与柜台剪影。追加几何174,972个三角面，合并为36个网格，使用6种材质、2张共享图集。
+- 背景楼体采用玻璃幕墙、石砌拱窗、混凝土板带三种程序立面，分类属于美术安排，未修改OSM轮廓/高度数据。
+- 赛博夜景采用深蓝天空、冷青/品红色温、暖冷窗光、可读中英霓虹和少量地面光晕。仅注册对象发光，但不发光建筑也参与辉光深度遮挡，防止背后窗光穿墙。
+- 默认从街侧斜向观察霓虹街区。可切白天检查立体细节；角色和车辆仍在原出生位置，按C回到操控。
+- 保持两盏场景灯和固定辉光资源；日夜切换会更新真实GPU材质，不重复生成建筑、招牌或纹理。地面亮色属于风格化光晕与环境色，不是完整实时镜面反射。
+
+## 滨江步道与环境行人
 
 - 新增独立 `public/city/walkways.json`：503 段步道、447 段安全行人路线、265 块铺装，源文件约 1.82 MB。步道仅选黄浦江附近的公开地面路径，排除桥隧、高架、台阶、受限通行、建筑和水域冲突，保留源 way ID，不补画缺失连接。
 - 502 段步道宽度为估计，1 段来自 OSM 标签。石板材质为程序美术；铺装从源路径范围中扣除机动车道、水域和地面建筑。
@@ -84,7 +95,7 @@ $projectTools = Initialize-ProjectToolchain
 
 `prepare-walkways.cmd` 从现有 PBF 提取步道，完成来源、铺装和通行净距检查后原子发布补充文件；不改变原城市文件。当前数据生成约需数分钟。
 
-`npm run check:city` 回归驾驶、步行、任务、存档和地标；`npm run check:life` 验证步道、设施、环境行人和可选数据失败回退。输出在 `artifacts/v05`。自动检查使用独立浏览器和系统分配的临时端口。
+`npm run check:night` 验证默认夜景、建筑细节、三模式切换、资源稳定和夜间操作；`npm run check:city` 回归驾驶、步行、任务、存档和地标；`npm run check:life` 验证步道、设施、环境行人和可选数据失败回退。输出在 `artifacts/v06`。自动检查使用独立浏览器和系统分配的临时端口。
 
 ## 主要入口
 
@@ -100,6 +111,9 @@ $projectTools = Initialize-ProjectToolchain
 - `scripts/prepare_walkways.py`、`src/city/walkway-data.ts`：步道导出、来源验证和加载退化。
 - `src/city/walkway-visual.ts`、`walkway-props.ts`：石板铺装、树椅资源池和碰撞。
 - `src/city/pedestrians.ts`、`pedestrian-visual.ts`：行人路线、避让和共享人物渲染。
+- `src/city/building-detail-plan.ts`、`building-style.ts`：源立面选择与美术分类。
+- `src/city/building-details.ts`、`detail-geometry.ts`：批量立体建筑细节、霓虹和图集。
+- `src/city/city-facade-textures.ts`、`look.ts`、`lighting-mode.ts`：三类远景立面、夜景辉光和模式切换。
 - `src/city/scene.ts`、`src/main.ts`：场景与交互整合。
 
-来源和边界见 `public/city/ATTRIBUTION.md`、`public/city/WALKWAYS_ATTRIBUTION.md`、`public/landmarks/ATTRIBUTION.md`、`docs/v05-development.md`；工具环境见 `docs/setup.md`。
+来源和边界见 `public/city/ATTRIBUTION.md`、`public/city/ARCHITECTURE_ATTRIBUTION.md`、`public/city/WALKWAYS_ATTRIBUTION.md`、`public/landmarks/ATTRIBUTION.md`、`docs/v06-development.md`；工具环境见 `docs/setup.md`。

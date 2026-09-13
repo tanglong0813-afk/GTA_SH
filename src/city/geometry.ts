@@ -1,8 +1,10 @@
 import type { CityData, Point2 } from './types.ts';
+import type {BuildingStyle} from './building-detail-types.ts';
+import {classifyBuilding} from './building-style.ts';
 
 export type GeometryKind = 'building' | 'land' | 'water' | 'green' | 'road' | 'bridge';
 export interface GeometryTile {
-  key: string; kind: GeometryKind; x: number; z: number;
+  key: string; kind: GeometryKind; x: number; z: number;style?:BuildingStyle;
   positions: number[]; normals: number[]; indices: number[]; uvs: number[];
 }
 const TILE_SIZE = 512;
@@ -10,12 +12,12 @@ const TILE_SIZE = 512;
 /** Keep the supplied constrained triangulation, including courtyard/river holes. */
 export function buildCityGeometry(data: CityData): GeometryTile[] {
   const tiles = new Map<string, GeometryTile>();
-  const getTile = (kind: GeometryKind, x: number, z: number) => {
+  const getTile = (kind: GeometryKind, x: number, z: number,style?:BuildingStyle) => {
     const ix = Math.floor(x / TILE_SIZE), iz = Math.floor(z / TILE_SIZE);
-    const key = `${kind}_${ix}_${iz}`;
+    const key = `${kind}_${ix}_${iz}${style?'_'+style:''}`;
     let tile = tiles.get(key);
     if (!tile) {
-      tile = { key, kind, x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [], uvs: [] };
+      tile = { key, kind,...(style?{style}:{}), x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [], uvs: [] };
       tiles.set(key, tile);
     }
     return tile;
@@ -38,7 +40,7 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
     if (!outer?.length || building.height <= building.minHeight) continue;
     let x = 0, z = 0;
     for (const p of outer) { x += p[0]; z += p[1]; }
-    const tile = getTile('building', x / outer.length, z / outer.length);
+    const tile = getTile('building', x / outer.length, z / outer.length,classifyBuilding(building));
     for (const triangle of building.roof) top(tile, triangle, building.height);
     building.rings.forEach((ring, ringIndex) => {
       let area = 0;
