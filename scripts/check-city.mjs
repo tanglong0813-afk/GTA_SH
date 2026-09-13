@@ -11,7 +11,7 @@ process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
 const output=resolve(root,'artifacts/v07');await mkdir(output,{recursive:true});
 const probe=createPortProbe();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const testPort=probe.address().port;await new Promise(resolve=>probe.close(resolve));
-const server=await createServer({root,server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
+const server=await createServer({root,cacheDir:resolve(root,'.cache/vite-checks'),server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
 let browser;
 try{
   console.log('Starting local city preview...');

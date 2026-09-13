@@ -1,7 +1,10 @@
 import {defineConfig} from 'vite';
 
 export default defineConfig({
-  server:{host:'127.0.0.1',port:5173,strictPort:true},
+  // A test server must not invalidate the dependency URLs of the user's running preview.
+  cacheDir:'.cache/vite-preview',
+  plugins:[{name:'gta-sh-launcher-health',configureServer(server){server.middlewares.use('/__gta_sh_health',(_request,response)=>{response.setHeader('Content-Type','application/json; charset=utf-8');response.setHeader('Cache-Control','no-store');response.end(JSON.stringify({app:'gta-shanghai',root:server.config.root.replace(/\\/g,'/').replace(/\/$/,''),version:'0.7.1'}));});}}],
+  server:{host:'127.0.0.1',port:5173,strictPort:true,hmr:false,watch:{ignored:['**/artifacts/**','**/data/raw/**','**/.cache/**']}},
   preview:{host:'127.0.0.1',port:4173,strictPort:true},
   optimizeDeps:{
     entries:['src/main.ts'],

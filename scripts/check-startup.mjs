@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';import{readFile,mkdir,writeFile}from'node:fs/promises';import{resolve,dirname}from'node:path';import{fileURLToPath}from'node:url';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');const config=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));process.env.PLAYWRIGHT_BROWSERS_PATH=config.playwrightBrowsers;const{chromium}=await import('playwright');const output=resolve(root,'artifacts/startup-fix');await mkdir(output,{recursive:true});
+const browser=await chromium.launch({headless:true});
+try{const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
+const initial=await page.evaluate(()=>window.__GTA_SH__.state);assert(initial.graphics.buildingDraws>0&&initial.graphics.objectDraws>0);assert.equal(initial.graphics.status,'ready');assert.equal(initial.landmarks.loaded,4);
+await page.screenshot({path:resolve(output,'restored-city.png'),fullPage:true});console.log('Main-pass city draws:',initial.graphics);
+// A separate browser context owns this origin/storage; the user's saved game is untouched.
+await page.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('test blocked','QuotaExceededError');};});
+await page.locator('#mission-start').click();const progress=await page.evaluate(()=>window.__GTA_SH__.exploration.progress);assert(progress.started);assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.storageAvailable),false);
+await page.locator('#repair-view').click();await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});assert.deepEqual(await page.evaluate(()=>window.__GTA_SH__.exploration.progress),progress,'Manual render repair preserves memory-only progress');
+console.log('Manual repair preserved progress; simulating graphics context loss.');
+const lost=await page.evaluate(()=>{const canvas=document.querySelector('#render-canvas');const gl=canvas.getContext('webgl2')??canvas.getContext('webgl');const extension=gl?.getExtension('WEBGL_lose_context');if(!extension)return false;window.__restoreGraphicsForTest=()=>extension.restoreContext();extension.loseContext();return true;});assert(lost,'Context-loss extension must be available for regression');
+await page.waitForFunction(()=>!window.__GTA_SH__.ready&&window.__GTA_SH__.state.graphics.status==='lost',null,{timeout:10000});assert(await page.locator('#loading-cover').isVisible());
+await page.evaluate(()=>window.__restoreGraphicsForTest());await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});const restored=await page.evaluate(()=>window.__GTA_SH__.state);assert(restored.graphics.buildingDraws>0&&restored.graphics.objectDraws>0);assert.equal(restored.landmarks.loaded,4);assert.deepEqual(await page.evaluate(()=>window.__GTA_SH__.exploration.progress),progress);
+await page.screenshot({path:resolve(output,'context-recovered-city.png'),fullPage:true});assert.deepEqual(errors,[]);
+const result={status:'passed',url:page.url(),checkedAt:new Date().toISOString(),mainPass:initial.graphics,manualRepair:true,contextLossRecovery:true,memoryOnlyProgressPreserved:true,restored:restored.graphics,unexpectedErrors:errors};await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
+}finally{await browser.close();}

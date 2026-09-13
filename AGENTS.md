@@ -22,3 +22,6 @@
 - 受光场景材质采用PBR，兼容HDR漫反射与弱补光；不要让旧Standard材质在阴影中发黑后靠提高全局补光掩盖。显示HEX解码线性一次，albedo图标记sRGB、normal/ORM标记linear，玻璃metallic=0。
 - HDR按public/environment/manifest.json校验字节与SHA后解码，保留完整辐射；天空/IBL/太阳朝向同步，加载20秒截止且迟到资源释放。ACES只应用一次，不做无依据的IBL峰值截断。
 - 阴影固定2灯、2048 PCF、240m/最多120个caster，随观察或角色焦点更新。动态材质保持unfrozen；真实GPU画面是验收依据，NullEngine颜色值不足以证明显示正确。
+
+- v0.7.1启动按health的app+规范化root复用同一服务，其他占用明确报错；不要结束用户已有服务。测试和用户预览的Vite依赖缓存分开，HMR禁用，修改后手动刷新。
+- ready必须由主画面实际建筑+其他物体绘制确认，不能只看scene.onAfterRender。contextlost撤销ready并暂停输入/模拟；DOM restored完整boot，避免HDR预过滤后的旧half-float恢复buffer错误。恢复优先保存内存任务前缀。

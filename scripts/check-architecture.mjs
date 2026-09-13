@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import{mkdir,readFile,writeFile}from'nod
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),output=resolve(root,'artifacts/v07');await mkdir(output,{recursive:true});
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;const{chromium}=await import('playwright');
 const probe=createPortProbe();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r));
-const server=await createServer({root,server:{host:'127.0.0.1',port,strictPort:true},clearScreen:false});let browser;
+const server=await createServer({root,cacheDir:resolve(root,'.cache/vite-checks'),server:{host:'127.0.0.1',port,strictPort:true},clearScreen:false});let browser;
 try{await server.listen();browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
 page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 console.log('Opening reference-directed Shanghai architecture',port);await page.goto(`http://127.0.0.1:${port}`,{waitUntil:'domcontentloaded',timeout:120000});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});await page.waitForTimeout(1000);

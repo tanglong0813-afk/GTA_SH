@@ -10,7 +10,7 @@ if (!app) throw new Error('页面缺少应用容器');
 app.innerHTML = `
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="上海 GTA 首页"><span class="brand-symbol">沪</span><span>SHANGHAI<span class="brand-sub">OPEN CITY / GTA SH</span></span></a>
-    <div class="edition"><span class="signal-dot"></span>城市建筑 · v0.7</div>
+    <div class="edition"><span class="signal-dot"></span>城市建筑 · v0.7.1</div>
     <h1>沿江而行<span>黄浦江两岸</span></h1>
     <p class="intro">从外滩到陆家嘴，沿江看见上海。</p>
     <div class="mode-switch" aria-label="控制模式">
@@ -33,7 +33,7 @@ app.innerHTML = `
   </aside>
   <main class="world-panel">
     <canvas id="render-canvas" tabindex="0" aria-label="可浏览、驾驶和步行探索的上海城市"></canvas>
-    <div class="world-header"><div class="world-tag"><span class="signal-dot"></span><span id="world-status">正在展开上海地图</span></div><div class="header-actions"><button id="vehicle-action" type="button" disabled><span id="vehicle-action-label">下车步行</span> <kbd>F</kbd></button><button id="lighting-button" type="button" disabled><span id="lighting-label">切换黄昏</span> <kbd>L</kbd></button><button id="overview-button" type="button" disabled>两岸全景</button><button id="reset-button" type="button" disabled>回到起点 <kbd>R</kbd></button></div></div>
+    <div class="world-header"><div class="world-tag"><span class="signal-dot"></span><span id="world-status">正在展开上海地图</span></div><div class="header-actions"><button id="vehicle-action" type="button" disabled><span id="vehicle-action-label">下车步行</span> <kbd>F</kbd></button><button id="lighting-button" type="button" disabled><span id="lighting-label">切换黄昏</span> <kbd>L</kbd></button><button id="overview-button" type="button" disabled>两岸全景</button><button id="reset-button" type="button" disabled>回到起点 <kbd>R</kbd></button><button id="repair-view" type="button">恢复画面</button></div></div>
     <div class="location-card"><span id="view-label">城市浏览</span><strong id="road-name">黄浦江核心两岸</strong><span id="position-label">WGS84 → UTM 51N · 实际米制坐标</span></div>
     <div class="speed-card" hidden><strong id="speed-value">0</strong><span>KM/H</span></div>
     <div class="walking-card" hidden><strong id="walking-status">步行探索</strong><span id="vehicle-distance"></span></div>
@@ -57,12 +57,15 @@ let city: CityData | null = null;
 let view: CityView | null = null;
 let abort: AbortController | null = null;
 let generation = 0;
+let graphicsLost=false;
+let restoreTimer:ReturnType<typeof setTimeout>|undefined;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 const mapBase = document.createElement('canvas');
 mapBase.width = miniMap.width; mapBase.height = miniMap.height;
 let searchItems: Array<{name: string; x: number; z: number; kind: string}> = [];
 const SAVE_KEY='gta-shanghai-exploration-v1';
 let explorationPlan:ExplorationPlan|null=null,explorationProgress:ExplorationProgress|null=null;
+let retainedProgress:ExplorationProgress|null=null;
 let storageAvailable=true;
 
 function saveExploration(){
@@ -77,7 +80,7 @@ function initialiseExploration(){
   let saved:string|null=null;let parsed:unknown=null;
   try{saved=localStorage.getItem(SAVE_KEY);}catch{storageAvailable=false;}
   try{parsed=JSON.parse(saved??'null');}catch{parsed=null;}
-  explorationProgress=readExploration(parsed,explorationPlan);$('#mission-title').textContent=explorationPlan.title;
+  explorationProgress=readExploration(retainedProgress?.planId===explorationPlan.id?retainedProgress:parsed,explorationPlan);$('#mission-title').textContent=explorationPlan.title;
   refreshDestination();updateExploration();
 }
 function refreshDestination(){const stop=explorationPlan&&explorationProgress?.started?currentStop(explorationPlan,explorationProgress):null;view?.setDestination(stop);}
@@ -86,7 +89,7 @@ function beginExploration(){
   explorationProgress=startExploration(explorationProgress);saveExploration();refreshDestination();updateExploration();canvas.focus();notify('停车按 F 下车，步行到金色视点后按 E 记录。');
 }
 function recordExploration(){
-  if(!view||!explorationPlan||!explorationProgress)return;
+  if(graphicsLost||!view||!view.getState().ready||!explorationPlan||!explorationProgress)return;
   const result=advanceExploration(explorationPlan,explorationProgress,view.getState());
   if(result.advanced){explorationProgress=result.progress;saveExploration();refreshDestination();}
   notify(result.message);updateExploration();
@@ -188,10 +191,14 @@ function updateHud() {
   $('#vehicle-action-label').textContent=state.controlMode==='drive'?'下车步行':'上车驾驶';$('#walking-status').textContent=state.speed>3?'沿江奔跑':state.speed>.1?'步行探索':'驻足片刻';$('#vehicle-distance').textContent=state.interaction.canEnter?'按 F 上车':`车辆 ${Math.round(state.interaction.vehicleDistance)} 米`;
   $('#road-name').textContent=(state.mode!=='observe'?state.roadName:state.viewName)||'黄浦江核心两岸';$('#control-help').textContent=driving?'WASD 驾驶 · 空格刹车 · F 下车 · R 归位 · L 光照':walking?'WASD 步行 · Shift 跑步 · 拖拽视角 · F 上车 · E 记录':'拖拽旋转 · 滚轮缩放 · 点击地图定位 · L 光照 · C 返回操控';
   $('#lighting-label').textContent=`切换${lightingLabel(nextLightingMode(state.lighting))}`;$('#lighting-button').dataset.mode=state.lighting;
+  if(graphicsLost)return;
   if(state.ready){loading.hidden=true;$('#world-status').textContent=`上海 · 地标 ${state.landmarks.loaded}/4 · ${lightingLabel(state.lighting)}`;}
+  else {loading.hidden=false;$('#loading-message').textContent=state.graphics.message;const failed=state.graphics.status==='failed';loading.classList.toggle('failed',failed);retry.hidden=!failed;$('#loading-title').textContent=failed?'城市画面尚未正常显示':'正在准备城市画面';}
   drawMap();updateExploration();
 }
 async function boot() {
+  if(explorationProgress)retainedProgress={...explorationProgress,completed:[...explorationProgress.completed]};
+  clearTimeout(restoreTimer);graphicsLost=false;
   const current=++generation;abort?.abort();abort=new AbortController();view?.dispose();view=null;city=null;loading.hidden=false;retry.hidden=true;
   $('#loading-title').textContent='正在展开黄浦江两岸';$('#loading-message').textContent='载入道路、建筑轮廓与真实水域…';loading.classList.remove('failed');canvas.dataset.engineReady='false';
   try {
@@ -216,6 +223,11 @@ listen($('#mission-restart'),'click',()=>{if(explorationPlan){explorationProgres
 listen($('#lighting-button'),'click',toggleLighting);
 for(const mode of ['day','dusk','night'] as const)listen($(`#light-${mode}`),'click',()=>selectLighting(mode));
 listen($('#night-focus'),'click',()=>{view?.focusArchitecture();canvas.focus();updateHud();});
+listen($('#repair-view'),'click',()=>void boot());
+listen(canvas,'webglcontextlost',event=>{
+  event.preventDefault();graphicsLost=true;loading.hidden=false;loading.classList.add('failed');$('#loading-title').textContent='正在恢复城市画面';$('#loading-message').textContent='图形上下文中断，恢复后会重新建立建筑和材质。探索记录保留。';retry.hidden=false;
+});
+listen(canvas,'webglcontextrestored',()=>{restoreTimer=setTimeout(()=>void boot(),0);});
 listen($('#city-life'),'click',()=>{if(view){view.setCityLife(!view.getState().pedestrians.enabled);canvas.focus();updateHud();}});
 listen($('#promenade-focus'),'click',()=>{view?.focusWalkways();canvas.focus();updateHud();});
 listen($('#overview-button'),'click',()=>{if(city){const b=city.meta.bounds;focus((b.minX+b.maxX)/2,(b.minZ+b.maxZ)/2,Math.max(b.maxX-b.minX,b.maxZ-b.minZ)*.85);}});
@@ -223,9 +235,9 @@ listen($('#reset-button'),'click',()=>{view?.resetVehicle();notify('已回到起
 listen($('#details-button'),'click',()=>{view?.setMode('observe');updateHud();dialog.showModal();});listen($('#close-dialog'),'click',()=>dialog.close());listen(retry,'click',()=>void boot());
 listen(search,'input',()=>{const query=search.value.trim().toLocaleLowerCase();results.replaceChildren();results.hidden=!query;if(!query)return;const matches=searchItems.filter(p=>p.name.toLocaleLowerCase().includes(query)).slice(0,10);for(const item of matches)results.append(makePlaceButton(item));if(!matches.length){const p=document.createElement('p');p.textContent='当前数据中没有这个名称，可尝试道路名称。';results.append(p);}});
 listen(miniMap,'click',event=>{if(!city)return;const e=event as MouseEvent;const rect=miniMap.getBoundingClientRect();const px=(e.clientX-rect.left)/rect.width*miniMap.width,py=(e.clientY-rect.top)/rect.height*miniMap.height;const t=mapTransform();focus(t.bounds.minX+(px-t.offsetX)/t.scale,t.bounds.maxZ-(py-t.offsetY)/t.scale,1600);});
-listen(window,'keydown',event=>{const e=event as KeyboardEvent;if(e.repeat||dialog.open||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]')))return;if(e.code==='KeyC'){e.preventDefault();const state=view?.getState();if(state)setMode(state.mode==='observe'?state.controlMode:'observe');}if(e.code==='KeyL'){e.preventDefault();toggleLighting();}if(e.code==='KeyE'){e.preventDefault();recordExploration();}});
+listen(window,'keydown',event=>{const e=event as KeyboardEvent;if(graphicsLost||e.repeat||dialog.open||(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]')))return;if(e.code==='KeyC'){e.preventDefault();const state=view?.getState();if(state)setMode(state.mode==='observe'?state.controlMode:'observe');}if(e.code==='KeyL'){e.preventDefault();toggleLighting();}if(e.code==='KeyE'){e.preventDefault();recordExploration();}});
 const timer=setInterval(updateHud,100);
-Object.defineProperty(window,'__GTA_SH__',{configurable:true,value:{get ready(){return view?.getState().ready??false;},get state(){return view?.getState()??null;},get counts(){return city?.meta.counts??null;},get source(){return city?.meta.source??null;},get spawn(){return city?.spawn??null;},get exploration(){return {plan:explorationPlan,progress:explorationProgress,next:explorationPlan&&explorationProgress?currentStop(explorationPlan,explorationProgress):null,storageAvailable,storageKey:SAVE_KEY};},setMode,reset(){view?.resetVehicle();}}});
-const cleanup=()=>{generation++;abort?.abort();view?.dispose();clearInterval(timer);clearTimeout(toastTimer);listeners.forEach(remove=>remove());delete(window as Window&{__GTA_SH__?:unknown}).__GTA_SH__;};
+Object.defineProperty(window,'__GTA_SH__',{configurable:true,value:{get ready(){return !graphicsLost&&(view?.getState().ready??false);},get state(){return view?.getState()??null;},get counts(){return city?.meta.counts??null;},get source(){return city?.meta.source??null;},get spawn(){return city?.spawn??null;},get exploration(){return {plan:explorationPlan,progress:explorationProgress,next:explorationPlan&&explorationProgress?currentStop(explorationPlan,explorationProgress):null,storageAvailable,storageKey:SAVE_KEY};},setMode,reset(){view?.resetVehicle();}}});
+const cleanup=()=>{generation++;clearTimeout(restoreTimer);abort?.abort();view?.dispose();clearInterval(timer);clearTimeout(toastTimer);listeners.forEach(remove=>remove());delete(window as Window&{__GTA_SH__?:unknown}).__GTA_SH__;};
 window.addEventListener('beforeunload',cleanup,{once:true});if(import.meta.hot)import.meta.hot.dispose(()=>{window.removeEventListener('beforeunload',cleanup);cleanup();});
 document.documentElement.dataset.lighting='day';void boot();

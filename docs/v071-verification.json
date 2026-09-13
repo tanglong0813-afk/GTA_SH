@@ -1,0 +1,47 @@
+{
+  "version": "0.7.1",
+  "verifiedAt": "2026-09-13T20:02:52.4005938+08:00",
+  "baseCommit": "fa9edc9",
+  "unitTests": {
+    "typescript": 155,
+    "python": 25,
+    "total": 180,
+    "status": "passed"
+  },
+  "launcherPolicyChecks": 20,
+  "launcherIntegrationTests": 4,
+  "productionBuild": "passed",
+  "actualStartCommand": "start.cmd -NoBrowser",
+  "actualStartExit": 0,
+  "browser": {
+    "status": "passed",
+    "url": "http://127.0.0.1:5173/",
+    "checkedAt": "2026-09-13T11:59:23.935Z",
+    "mainPass": {
+      "ready": true,
+      "status": "ready",
+      "message": "",
+      "buildingDraws": 157,
+      "objectDraws": 210,
+      "webGLVersion": 2,
+      "shaderErrors": []
+    },
+    "manualRepair": true,
+    "contextLossRecovery": true,
+    "memoryOnlyProgressPreserved": true,
+    "restored": {
+      "ready": true,
+      "status": "ready",
+      "message": "",
+      "buildingDraws": 157,
+      "objectDraws": 210,
+      "webGLVersion": 2,
+      "shaderErrors": []
+    },
+    "unexpectedErrors": []
+  },
+  "limitations": [
+    "Original user-only blank scene not directly reproduced; confirmed premature readiness and HDR context-restoration bugs were fixed",
+    "Independent Chromium tests do not certify every GPU/embedded browser"
+  ]
+}
