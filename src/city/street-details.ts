@@ -1,10 +1,10 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import '@babylonjs/core/Meshes/thinInstanceMesh';
-import type { Scene } from '@babylonjs/core/scene';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import '@babylonjs/core/Meshes/thinInstanceMesh.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import type { CityCollision } from './driving.ts';
 import type { CityData } from './types.ts';
 import { buildStreetPlan, createLampCollision, MAX_VISIBLE_LAMPS, selectVisibleLamps } from './street-plan.ts';
@@ -22,7 +22,7 @@ type MarkingTile = Geometry & { x: number; z: number; color: MarkingColor };
 const TILE_SIZE = 512;
 const emptyGeometry = (): Geometry => ({ positions: [], normals: [], indices: [] });
 
-function createMesh(name: string, geometry: Geometry, material: StandardMaterial, scene: Scene): Mesh {
+function createMesh(name: string, geometry: Geometry, material: PBRMaterial, scene: Scene): Mesh {
   const mesh = new Mesh(name, scene);
   const vertices = new VertexData();
   vertices.positions = geometry.positions;
@@ -103,12 +103,12 @@ export function createStreetDetails(scene: Scene, data: CityData, collision: Cit
   const blockedByLamp = createLampCollision(plan.lamps);
   const ownedMeshes: Mesh[] = [];
   const material = (name: string, hex: string) => {
-    const result = new StandardMaterial(name, scene);
-    result.diffuseColor = Color3.FromHexString(hex);
-    result.specularColor = Color3.Black();
+    const result = new PBRMaterial(name, scene);
+    result.albedoColor = Color3.FromHexString(hex).toLinearSpace();
+    result.metallic = 0; result.roughness = .88; result.maxSimultaneousLights = 2;
     result.backFaceCulling = false;
     result.useLogarithmicDepth = true;
-    result.freeze();
+    // HDR and shadow uniform updates remain live.
     return result;
   };
   const white = material('street-paint-white', '#DFDFCC');

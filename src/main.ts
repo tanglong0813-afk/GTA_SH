@@ -10,15 +10,15 @@ if (!app) throw new Error('页面缺少应用容器');
 app.innerHTML = `
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="上海 GTA 首页"><span class="brand-symbol">沪</span><span>SHANGHAI<span class="brand-sub">OPEN CITY / GTA SH</span></span></a>
-    <div class="edition"><span class="signal-dot"></span>霓虹夜城 · v0.6</div>
-    <h1>霓虹入夜<span>黄浦江两岸</span></h1>
-    <p class="intro">从外滩到陆家嘴，让上海亮起另一面。</p>
+    <div class="edition"><span class="signal-dot"></span>城市建筑 · v0.7</div>
+    <h1>沿江而行<span>黄浦江两岸</span></h1>
+    <p class="intro">从外滩到陆家嘴，沿江看见上海。</p>
     <div class="mode-switch" aria-label="控制模式">
       <button id="observe-mode" type="button" aria-pressed="true" disabled>城市浏览</button>
       <button id="drive-mode" type="button" aria-pressed="false" disabled>开始驾驶</button>
       <button id="walk-mode" type="button" aria-pressed="false" disabled>下车步行</button>
     </div>
-    <section class="lighting-panel" aria-label="城市光影"><div class="lighting-presets"><button id="light-day" type="button" aria-pressed="false" disabled>白天</button><button id="light-dusk" type="button" aria-pressed="false" disabled>黄昏</button><button id="light-night" type="button" aria-pressed="true" disabled>赛博夜景</button></div><button id="night-focus" type="button" disabled>走近霓虹街区 <span>↗</span></button><small id="architecture-count">正在细化城市立面…</small></section>
+    <section class="lighting-panel" aria-label="城市光影"><div class="lighting-presets"><button id="light-day" type="button" aria-pressed="true" disabled>白天</button><button id="light-dusk" type="button" aria-pressed="false" disabled>黄昏</button><button id="light-night" type="button" aria-pressed="false" disabled>夜景</button></div><button id="night-focus" type="button" disabled>沿街建筑 <span>↗</span></button><small id="architecture-count">正在展开城市建筑…</small></section>
     <div class="sidebar-content"><section class="search-section" aria-labelledby="search-label">
       <label id="search-label" for="place-search">寻找街道与地标</label>
       <div class="search-box"><span aria-hidden="true">⌕</span><input id="place-search" type="search" placeholder="例如：外滩、中山东一路" autocomplete="off" disabled></div>
@@ -38,11 +38,11 @@ app.innerHTML = `
     <div class="speed-card" hidden><strong id="speed-value">0</strong><span>KM/H</span></div>
     <div class="walking-card" hidden><strong id="walking-status">步行探索</strong><span id="vehicle-distance"></span></div>
     <div id="mission-prompt" class="mission-prompt" hidden>按 E 记录沿江视点</div>
-    <div class="world-bottom"><p id="control-help">拖拽旋转 · 滚轮缩放 · 点击地图定位</p><span>CYBER SHANGHAI / 夜城漫游</span></div>
-    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 06</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
+    <div class="world-bottom"><p id="control-help">拖拽旋转 · 滚轮缩放 · 点击地图定位</p><span>SHANGHAI / 城市漫游</span></div>
+    <div id="loading-cover" class="loading-cover"><div class="loading-card"><span class="loading-mark">SH / 07</span><h2 id="loading-title">正在展开黄浦江两岸</h2><p id="loading-message">载入道路、建筑轮廓与真实水域…</p><div class="loading-line"></div><button id="retry-button" type="button" hidden>重新载入</button></div></div>
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
-  <dialog id="data-dialog"><button id="close-dialog" class="dialog-close" type="button" aria-label="关闭数据说明">×</button><p class="edition">DATA / PROVENANCE</p><h2>真实数据，明确边界。</h2><p>城市主体来自 OSM 轮廓，四座地标采用有来源的参考重建；立面、车辆和街景是程序化美术，精细立面与赛博霓虹属于风格化创作，完整高还原与交通模拟仍在推进。</p><dl id="source-details"></dl><ul id="limitations"></ul><p class="dialog-footnote">楼高标记区分 OSM 高度、楼层推算和类型估算。数据快照时间不等于每个建筑的测绘日期。</p></dialog>
+  <dialog id="data-dialog"><button id="close-dialog" class="dialog-close" type="button" aria-label="关闭数据说明">×</button><p class="edition">DATA / PROVENANCE</p><h2>真实数据，明确边界。</h2><p>城市主体来自 OSM 轮廓，四座地标采用有来源的参考重建；立面、车辆和街景是程序化美术，建筑立面与环境光照采用参考风格的独立实现，完整高还原与交通模拟仍在推进。</p><dl id="source-details"></dl><ul id="limitations"></ul><p class="dialog-footnote">楼高标记区分 OSM 高度、楼层推算和类型估算。数据快照时间不等于每个建筑的测绘日期。</p></dialog>
 `;
 
 const $ = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -157,7 +157,7 @@ function fillDetails() {
   const details = $('#source-details'); details.replaceChildren();
   for (const [label,value] of [ ['数据源',city.meta.source.attribution],['快照',city.meta.source.snapshot],['建筑高度来源',Object.entries(city.meta.heightSources).map(([key,n])=>`${({osm_height:'OSM 高度',levels_estimate:'楼层推算',type_estimate:'类型估算'} as Record<string,string>)[key]??key} ${n.toLocaleString('zh-CN')}`).join(' / ')],['坐标','EPSG:32651 · 原点 '+city.meta.originWgs84.join(', ')],['SHA256',city.meta.source.sha256] ]) { const row=document.createElement('div');const dt=document.createElement('dt');dt.textContent=label;const dd=document.createElement('dd');dd.textContent=value;row.append(dt,dd);details.append(row); }
   const limitations=$('#limitations');limitations.replaceChildren();
-  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。新增立面饰件、霓虹招牌和虚构店名为游戏美术，不代表现实建筑细节与商户。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。新增步道中心线来自同一 OSM 快照，缺少宽度标签时采用估计。树椅包含 OSM 点位及程序布置，外滩近景设施为程序美术。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','人物为原创轻量模型，步道上有少量环境行人，采用简化往返和避让；沿江视点属于游戏任务。目前尚无车流。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
+  const notes=['建筑轮廓来自 OSM；有明确标签的高度直接采用，其余按楼层或建筑类型估算。OSM 标签本身也未经本项目测绘核验。','四座地标的总高采用公开来源；横向尺寸、细部比例、幕墙和材质为参考重建估计，尚非完整实景复刻。新增立面材质、阳台、雨篷与屋顶设备为游戏美术，不代表逐栋实测细节。','道路标线、灯位和通用窗格属于程序化美术补充，不是逐项测绘结果。新增步道中心线来自同一 OSM 快照，缺少宽度标签时采用估计。树椅包含 OSM 点位及程序布置，外滩近景设施为程序美术。','道路与桥梁当前采用平面示意，隧道不显示；真实立交高差与地下驾驶尚未实现。','人物为原创轻量模型，步道上有少量环境行人，采用简化往返和避让；沿江视点属于游戏任务。目前尚无车流。','地图范围是本阶段选定的研究矩形，不代表行政区边界。'];
   for(const text of notes){const li=document.createElement('li');li.textContent=text;limitations.append(li);}
 }
 function makePlaceButton(item: {name:string;x:number;z:number;kind?:string}) {
@@ -178,7 +178,7 @@ function updateHud() {
   document.documentElement.dataset.lighting=state.lighting;
   for(const mode of ['day','dusk','night'] as const){$<HTMLButtonElement>(`#light-${mode}`).disabled=false;$(`#light-${mode}`).setAttribute('aria-pressed',String(state.lighting===mode));}
   $<HTMLButtonElement>('#night-focus').disabled=!state.architecture.focus;
-  $('#architecture-count').textContent=`${state.architecture.buildings} 栋精细立面 · 霓虹招牌`;
+  $('#architecture-count').textContent=`${state.architecture.buildings} 栋近景细节 · 8 类立面`;
   $<HTMLButtonElement>('#promenade-focus').disabled=!state.walkways.focus;
   $<HTMLButtonElement>('#city-life').disabled=!state.pedestrians.total;
   $('#city-life').setAttribute('aria-pressed',String(state.pedestrians.enabled));$('#city-life').textContent=state.pedestrians.enabled?'行人开启':'行人暂停';
@@ -228,4 +228,4 @@ const timer=setInterval(updateHud,100);
 Object.defineProperty(window,'__GTA_SH__',{configurable:true,value:{get ready(){return view?.getState().ready??false;},get state(){return view?.getState()??null;},get counts(){return city?.meta.counts??null;},get source(){return city?.meta.source??null;},get spawn(){return city?.spawn??null;},get exploration(){return {plan:explorationPlan,progress:explorationProgress,next:explorationPlan&&explorationProgress?currentStop(explorationPlan,explorationProgress):null,storageAvailable,storageKey:SAVE_KEY};},setMode,reset(){view?.resetVehicle();}}});
 const cleanup=()=>{generation++;abort?.abort();view?.dispose();clearInterval(timer);clearTimeout(toastTimer);listeners.forEach(remove=>remove());delete(window as Window&{__GTA_SH__?:unknown}).__GTA_SH__;};
 window.addEventListener('beforeunload',cleanup,{once:true});if(import.meta.hot)import.meta.hot.dispose(()=>{window.removeEventListener('beforeunload',cleanup);cleanup();});
-document.documentElement.dataset.lighting='night';void boot();
+document.documentElement.dataset.lighting='day';void boot();

@@ -1,0 +1,380 @@
+{
+  "version": "0.7.0",
+  "verifiedAt": "2026-09-13T19:02:20.2437923+08:00",
+  "baseCommit": "143da7d",
+  "reference": {
+    "repository": "https://github.com/linranff/GTA_SZ",
+    "inspectedCommit": "d61d243bffcc2f24a34f0036cfb844d3abc81992",
+    "scope": "Source/configuration architectural direction, independently reimplemented",
+    "remoteDemoCompleted": false,
+    "referenceCodeAndPixelsCopied": false
+  },
+  "unitTests": {
+    "typescript": 145,
+    "python": 25,
+    "total": 170,
+    "status": "passed"
+  },
+  "productionBuild": "passed",
+  "landmarkGeometrySelfChecks": 4,
+  "architecture": {
+    "buildings": 48,
+    "facades": 75,
+    "windows": 0,
+    "signs": 0,
+    "triangles": 21282,
+    "meshes": 35,
+    "focus": {
+      "x": -289.1228430184098,
+      "z": 696.0955211221259,
+      "targetX": -308.91049999999996,
+      "targetZ": 686.4805,
+      "targetY": 9
+    }
+  },
+  "surfaceFamilies": 8,
+  "surfaceTextures": 32,
+  "surfaceMaterialsIncludingRoof": 9,
+  "sourceGeometry": {
+    "baseTriangles": 284334,
+    "positionsNormalsUnchanged": true,
+    "walls": 986,
+    "roofs": 204,
+    "otherTiles": 724,
+    "cityWalkwayLandmarkDataUnchanged": true
+  },
+  "environment": {
+    "version": 1,
+    "retrieved": "2026-09-13T17:18:40.6807002+08:00",
+    "source": "Poly Haven",
+    "assets": [
+      {
+        "mode": "day",
+        "asset": "rustig_koppie_puresky",
+        "file": "rustig_koppie_puresky_2k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rustig_koppie_puresky_2k.hdr",
+        "metadata": "https://api.polyhaven.com/files/rustig_koppie_puresky",
+        "page": "https://polyhaven.com/a/rustig_koppie_puresky",
+        "license": "CC0-1.0",
+        "licenseUrl": "https://polyhaven.com/license",
+        "bytes": 4047254,
+        "md5": "08c11a244add6ef1c3e027234c1fdd22",
+        "sha256": "e70bf97a44982db07fb952b1f74c07e818649c2bbdfeb6ad4f98af7b4431a38f"
+      },
+      {
+        "mode": "dusk",
+        "asset": "belfast_sunset_puresky",
+        "file": "belfast_sunset_puresky_2k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/belfast_sunset_puresky_2k.hdr",
+        "metadata": "https://api.polyhaven.com/files/belfast_sunset_puresky",
+        "page": "https://polyhaven.com/a/belfast_sunset_puresky",
+        "license": "CC0-1.0",
+        "licenseUrl": "https://polyhaven.com/license",
+        "bytes": 4563204,
+        "md5": "4bb56d6163ef1c7ec762e4a7ef8ede81",
+        "sha256": "273003109ca1cfb798ce6b96e09ac8440f763d0ef0c376bbe77492613540b4a3"
+      },
+      {
+        "mode": "night",
+        "asset": "rooftop_night",
+        "file": "rooftop_night_1k.hdr",
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/rooftop_night_1k.hdr",
+        "metadata": "https://api.polyhaven.com/files/rooftop_night",
+        "page": "https://polyhaven.com/a/rooftop_night",
+        "license": "CC0-1.0",
+        "licenseUrl": "https://polyhaven.com/license",
+        "bytes": 1624479,
+        "md5": "c812bf5033f4b57c0f769a71267471d4",
+        "sha256": "ae4b5c0ce8ad9e69be22ab485197bec8e90a40205e76ea1a1f491c74fb554500"
+      }
+    ]
+  },
+  "architectureBrowser": {
+    "status": "passed",
+    "version": "0.7.0",
+    "checkedAt": "2026-09-13T10:42:01.697Z",
+    "defaultLighting": "day",
+    "effects": {
+      "glowEnabled": false,
+      "glowMeshes": 0,
+      "environmentReady": true,
+      "environmentMode": "day:hdr",
+      "shadowCasters": 76,
+      "shadowMapSize": 2048
+    },
+    "architecture": {
+      "buildings": 48,
+      "facades": 75,
+      "windows": 0,
+      "signs": 0,
+      "triangles": 21282,
+      "meshes": 35,
+      "focus": {
+        "x": -289.1228430184098,
+        "z": 696.0955211221259,
+        "targetX": -308.91049999999996,
+        "targetZ": 686.4805,
+        "targetY": 9
+      }
+    },
+    "stableResources": {
+      "meshes": 2391,
+      "lights": 2,
+      "materials": 76,
+      "textures": 48
+    },
+    "lightingCyclesStable": true,
+    "focusPreservesPlayerAndLighting": true,
+    "daylightDrivingWalking": true,
+    "unexpectedErrors": []
+  },
+  "cityBrowser": {
+    "status": "passed",
+    "version": "0.7.0",
+    "checkedAt": "2026-09-13T10:54:51.479Z",
+    "counts": {
+      "roads": 6065,
+      "buildings": 11335,
+      "water": 71,
+      "green": 575
+    },
+    "source": {
+      "url": "https://download.geofabrik.de/asia/china/shanghai-260911.osm.pbf",
+      "sha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+      "snapshot": "2026-09-11T20:22:01Z",
+      "attribution": "© OpenStreetMap contributors",
+      "license": "ODbL-1.0"
+    },
+    "spawn": {
+      "x": -301.106,
+      "z": 728.178,
+      "yaw": -0.5253182,
+      "roadId": "way/40301368"
+    },
+    "landmarks": {
+      "loaded": 4,
+      "total": 4,
+      "failed": [],
+      "replacedWhiteboxes": 82,
+      "ids": [
+        "oriental-pearl",
+        "shanghai-tower",
+        "jin-mao",
+        "world-financial-center"
+      ],
+      "bounds": [
+        {
+          "id": "oriental-pearl",
+          "min": [
+            481.68402099609375,
+            0,
+            1274.0389404296875
+          ],
+          "max": [
+            556.6840209960938,
+            468,
+            1349.0389404296875
+          ]
+        },
+        {
+          "id": "shanghai-tower",
+          "min": [
+            1039.0392303466797,
+            0,
+            564.4859886169434
+          ],
+          "max": [
+            1124.6830940246582,
+            632,
+            648.2947158813477
+          ]
+        },
+        {
+          "id": "jin-mao",
+          "min": [
+            1067.968204498291,
+            0,
+            759.6007843017578
+          ],
+          "max": [
+            1126.727840423584,
+            420.5,
+            818.2612762451172
+          ]
+        },
+        {
+          "id": "world-financial-center",
+          "min": [
+            1222.6396350860596,
+            0,
+            682.8035564422607
+          ],
+          "max": [
+            1281.3784313201904,
+            492,
+            741.4304523468018
+          ]
+        }
+      ]
+    },
+    "streets": {
+      "markedRoads": 149,
+      "markingTriangles": 30724,
+      "lampSites": 716,
+      "visibleLamps": 31
+    },
+    "vehicle": {
+      "meshes": 38,
+      "triangles": 792
+    },
+    "character": {
+      "meshes": 30,
+      "triangles": 1368,
+      "height": 1.75,
+      "visible": false
+    },
+    "exploration": {
+      "plan": {
+        "id": "bund-v1-966b4f09",
+        "title": "沿江三站探索",
+        "description": "沿中山东一路步行探访三个视点。到达金色标记附近，按 E 逐站记录。",
+        "stops": [
+          {
+            "id": "bund-stop-1",
+            "title": "沿江起点",
+            "description": "从中山东一路出发，走到金色标记旁，记录今天的第一站。",
+            "x": -304.99349233637986,
+            "z": 746.6283372090595,
+            "roadId": "way/40301368",
+            "radius": 6
+          },
+          {
+            "id": "bund-stop-2",
+            "title": "街角观察",
+            "description": "继续沿街北行，在新的视角驻足，看看街区的轮廓。",
+            "x": -339.94545536773,
+            "z": 809.4574789998898,
+            "roadId": "way/40301368",
+            "radius": 6
+          },
+          {
+            "id": "bund-stop-3",
+            "title": "江岸回望",
+            "description": "抵达最后一站，转动视角，回望走过的沿江街道。",
+            "x": -367.26011674611755,
+            "z": 892.3781509857231,
+            "roadId": "way/40301368",
+            "radius": 6
+          }
+        ]
+      },
+      "persistedProgress": {
+        "version": 1,
+        "planId": "bund-v1-966b4f09",
+        "started": true,
+        "completed": [
+          "bund-stop-1"
+        ]
+      },
+      "blockedSaveHandled": true
+    },
+    "walking": {
+      "walkSpeed": 2.200000000001681,
+      "runSpeed": 4.500000000002124,
+      "parkedVehicleUnchanged": true,
+      "firstPointReachedByKeyboard": true
+    },
+    "stableResources": {
+      "meshes": 2391,
+      "lights": 2,
+      "materials": 76,
+      "textures": 48
+    },
+    "drivingDistanceMetres": 1.4041989595009228,
+    "landmarkButtons": 6,
+    "roadSearchResults": 10,
+    "checks": [
+      "real OSM city and four landmarks",
+      "day/dusk resource stability",
+      "drive/observe controls",
+      "moving exit denied",
+      "safe F exit and nearby entry",
+      "distant F and button entry denied",
+      "camera-relative walk and run",
+      "parked car stays stationary",
+      "observer focus does not teleport walker",
+      "first exploration point reached by real keyboard movement",
+      "observer and distant mission completion denied",
+      "progress survives reload",
+      "blocked localStorage degrades without crash",
+      "search/resize and load error recovery",
+      "no unexpected browser errors"
+    ],
+    "limitations": [
+      "Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark."
+    ]
+  },
+  "cityLifeBrowser": {
+    "status": "passed",
+    "version": "0.7.0",
+    "checkedAt": "2026-09-13T10:59:18.623Z",
+    "walkways": {
+      "available": true,
+      "error": null,
+      "focus": {
+        "x": -273.16413213985624,
+        "z": 740.2741920237272
+      },
+      "stats": {
+        "paths": 503,
+        "pavingTriangles": 8365,
+        "treeSites": 85,
+        "benchSites": 32,
+        "visibleTrees": 33,
+        "visibleBenches": 18
+      }
+    },
+    "pedestrians": {
+      "total": 8,
+      "visibleNearBund": 6,
+      "moved": true,
+      "pausedWithoutChangingPosition": true,
+      "resourcesStable": true
+    },
+    "realWalking": {
+      "reached": true,
+      "arrival": {
+        "x": -274.2068639431225,
+        "z": 739.8396511536365
+      },
+      "target": {
+        "x": -273.16413213985624,
+        "z": 740.2741920237272
+      }
+    },
+    "optionalLayerFailureHandled": true,
+    "unexpectedErrors": []
+  },
+  "visualReview": {
+    "status": "passed",
+    "images": [
+      "shanghai-architecture-day.png",
+      "shanghai-architecture-dusk.png",
+      "shanghai-architecture-night.png",
+      "lujiazui-pbr-day.png",
+      "walking-architecture-day.png"
+    ],
+    "legacyDarkSurfaceIssue": "Resolved by PBR material factories with shared HDR illumination"
+  },
+  "preview": {
+    "url": "http://127.0.0.1:5173/",
+    "status": 200,
+    "versionObserved": "0.7"
+  },
+  "limitations": [
+    "Architectural direction adaptation, not a pixel-matched GTA_SZ demo replica",
+    "Source-based geometry with artistic surfaces/accessories, not a surveyed digital twin",
+    "Desktop isolated-browser functionality/visual checks; not a cross-device frame-rate guarantee",
+    "No copied proprietary reference assets; CC0 HDR is independently sourced"
+  ]
+}

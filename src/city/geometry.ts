@@ -1,23 +1,24 @@
 import type { CityData, Point2 } from './types.ts';
 import type {BuildingStyle} from './building-detail-types.ts';
 import {classifyBuilding} from './building-style.ts';
+import {classifyFacade,buildingTint,type FacadeFamily} from './urban-facades.ts';
 
 export type GeometryKind = 'building' | 'land' | 'water' | 'green' | 'road' | 'bridge';
 export interface GeometryTile {
-  key: string; kind: GeometryKind; x: number; z: number;style?:BuildingStyle;
-  positions: number[]; normals: number[]; indices: number[]; uvs: number[];
+  key: string; kind: GeometryKind; x: number; z: number;style?:BuildingStyle;family?:FacadeFamily;surface?:'wall'|'roof';
+  positions: number[]; normals: number[]; indices: number[]; uvs: number[];colors:number[];
 }
 const TILE_SIZE = 512;
 
 /** Keep the supplied constrained triangulation, including courtyard/river holes. */
 export function buildCityGeometry(data: CityData): GeometryTile[] {
   const tiles = new Map<string, GeometryTile>();
-  const getTile = (kind: GeometryKind, x: number, z: number,style?:BuildingStyle) => {
+  const getTile = (kind: GeometryKind, x: number, z: number,style?:BuildingStyle,family?:FacadeFamily,surface?:'wall'|'roof') => {
     const ix = Math.floor(x / TILE_SIZE), iz = Math.floor(z / TILE_SIZE);
-    const key = `${kind}_${ix}_${iz}${style?'_'+style:''}`;
+    const key = `${kind}_${ix}_${iz}${surface?'_'+surface:''}${family?'_'+family:''}`;
     let tile = tiles.get(key);
     if (!tile) {
-      tile = { key, kind,...(style?{style}:{}), x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [], uvs: [] };
+      tile = { key, kind,...(style?{style}:{}),...(family?{family}:{}),...(surface?{surface}:{}), x: ix * TILE_SIZE, z: iz * TILE_SIZE, positions: [], normals: [], indices: [], uvs: [],colors:[] };
       tiles.set(key, tile);
     }
     return tile;
@@ -32,6 +33,7 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
       tile.positions.push(p[0] - tile.x, y, p[1] - tile.z);
       tile.normals.push(0, 1, 0);
       tile.uvs.push(0,0);
+      tile.colors.push(1,1,1,1);
     }
     tile.indices.push(offset, offset + 1, offset + 2);
   };
@@ -40,8 +42,10 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
     if (!outer?.length || building.height <= building.minHeight) continue;
     let x = 0, z = 0;
     for (const p of outer) { x += p[0]; z += p[1]; }
-    const tile = getTile('building', x / outer.length, z / outer.length,classifyBuilding(building));
-    for (const triangle of building.roof) top(tile, triangle, building.height);
+    const style=classifyBuilding(building),family=classifyFacade(building),tint=buildingTint(building);
+    const tile = getTile('building', x / outer.length, z / outer.length,style,family,'wall');
+    const roof=getTile('building',x/outer.length,z/outer.length,undefined,undefined,'roof');
+    for (const triangle of building.roof) top(roof, triangle, building.height);
     building.rings.forEach((ring, ringIndex) => {
       let area = 0;
       for (let i = 0; i + 1 < ring.length; i++) area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
@@ -56,8 +60,8 @@ export function buildCityGeometry(data: CityData): GeometryTile[] {
           b[0] - tile.x, building.minHeight, b[1] - tile.z,
           b[0] - tile.x, building.height, b[1] - tile.z,
           a[0] - tile.x, building.height, a[1] - tile.z);
-        for (let n = 0; n < 4; n++) tile.normals.push(nx, 0, nz);
-        tile.uvs.push(0,building.minHeight/3.4,length/4,building.minHeight/3.4,length/4,building.height/3.4,0,building.height/3.4);
+        for (let n = 0; n < 4; n++){tile.normals.push(nx, 0, nz);tile.colors.push(...tint,1);}
+        tile.uvs.push(0,building.minHeight,length,building.minHeight,length,building.height,0,building.height);
         const order = outwardRight ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
         for (const index of order) tile.indices.push(offset + index);
       }

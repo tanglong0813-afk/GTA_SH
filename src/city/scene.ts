@@ -22,7 +22,7 @@ import {createWalkwayVisual} from './walkway-visual.ts';
 import {createPedestrianRoutes,createPedestrians,stepPedestrians,isPedestrianBlocking} from './pedestrians.ts';
 import {createPedestrianVisual} from './pedestrian-visual.ts';
 import {planBuildingDetails} from './building-detail-plan.ts';
-import {createBuildingDetails} from './building-details.ts';
+import {createModernBuildingDetails} from './modern-building-details.ts';
 import {legacyLightingMode} from './lighting-mode.ts';
 
 export type CityMode = 'observe' | 'drive' | 'walk';
@@ -35,7 +35,7 @@ export interface CityState {
   streets:StreetDetails['stats'];vehicle:VehicleVisual['stats'];character:{meshes:number;triangles:number;height:number;visible:boolean};
   walkways:{available:boolean;error:string|null;focus:{x:number;z:number}|null;stats:ReturnType<typeof createWalkwayVisual>['stats']|null};
   pedestrians:{enabled:boolean;total:number;visible:number;moving:number;positions:Array<{id:string;x:number;z:number;speed:number;distance:number;waiting:number}>};
-  architecture:ReturnType<typeof createBuildingDetails>['stats']&{focus:ReturnType<typeof planBuildingDetails>['focus']};
+  architecture:ReturnType<typeof createModernBuildingDetails>['stats']&{focus:ReturnType<typeof planBuildingDetails>['focus']};
   effects:CityLook['stats'];
   render:{meshes:number;lights:number;materials:number;textures:number};
 }
@@ -64,7 +64,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
   let look:CityLook|undefined,assets:LandmarkAssets|undefined,streets:StreetDetails|undefined,visual:VehicleVisual|undefined;
   let character:ReturnType<typeof createCharacterVisual>|undefined,waypoint:ReturnType<typeof createWaypointVisual>|undefined;
   let walkways:ReturnType<typeof createWalkwayVisual>|undefined,population:ReturnType<typeof createPedestrianVisual>|undefined;
-  let architecture:ReturnType<typeof createBuildingDetails>|undefined;
+  let architecture:ReturnType<typeof createModernBuildingDetails>|undefined;
   let removeListeners = () => {};
   try {
     scene = new Scene(engine);
@@ -72,6 +72,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     const cityLook=createCityLook(scene);look=cityLook;
     const landmarkAssets=await loadLandmarkAssets(scene,data,material=>cityLook.applyImportedMaterial(material),signal);assets=landmarkAssets;
     const walkwayLayer=await loadWalkwayData(data,signal);
+    await cityLook.ready;
     if(signal?.aborted)throw new DOMException('Aborted','AbortError');
     const materials=cityLook.materials;
     const bounds = data.meta.bounds;
@@ -86,7 +87,6 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       ground.isPickable = false;
       ground.freezeWorldMatrix();
     }
-    const glowBuildings=cityScene.meshes.filter(mesh=>mesh.getTotalVertices()>0&&/glass|window|light/i.test(mesh.material?.name??'')) as Mesh[];
     for (const tile of buildCityGeometry(landmarkAssets.renderData)) {
       const mesh = new Mesh(tile.key, scene);
       const vertices = new VertexData();
@@ -94,12 +94,13 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       vertices.normals = tile.normals;
       vertices.indices = tile.indices;
       vertices.uvs=tile.uvs;
+      if(tile.colors.length)vertices.colors=tile.colors;
       vertices.applyToMesh(mesh, false);
       mesh.position.set(tile.x, 0, tile.z);
-      mesh.material = tile.kind==='building'?cityLook.buildingMaterials[tile.style??'concrete']:materials[tile.kind];
+      mesh.material = tile.kind==='building'?(tile.surface==='roof'?cityLook.roofMaterial:cityLook.facadeMaterials[tile.family??'stone-mixed']):materials[tile.kind];
       mesh.isPickable = false;
+      mesh.receiveShadows=tile.kind!=='water';mesh.metadata={cityKind:tile.kind};
       mesh.freezeWorldMatrix();
-      if(tile.kind==='building'&&(Math.hypot(tile.x+256-data.spawn.x,tile.z+256-data.spawn.z)<650||Math.hypot(tile.x+256-1100,tile.z+256-800)<800))glowBuildings.push(mesh);
     }
 
     const center = new Vector3(950,180,900);
@@ -123,11 +124,12 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     chase.fov = 0.9;
     const walkCamera=new FreeCamera('walking-camera',Vector3.Zero(),scene);walkCamera.inputs.clear();walkCamera.minZ=.08;walkCamera.maxZ=50000;walkCamera.fov=.9;
     scene.activeCamera = observe;
+    cityLook.attachCameras([observe,chase,walkCamera]);
 
     const collision = createCityCollision(data);
     const detailPlan=planBuildingDetails(landmarkAssets.renderData);
-    const buildingDetails=createBuildingDetails(scene,detailPlan,collision.blocked);architecture=buildingDetails;
-    buildingDetails.setMode(cityLook.getMode());cityLook.registerGlowMeshes([...glowBuildings,...buildingDetails.emissiveMeshes]);
+    const buildingDetails=createModernBuildingDetails(scene,data,detailPlan);architecture=buildingDetails;
+    buildingDetails.setMode(cityLook.getMode());
     const streetDetails=createStreetDetails(scene,data,collision);streets=streetDetails;
     const walkwayVisual=walkwayLayer.data?createWalkwayVisual(scene,walkwayLayer.data):null;walkways=walkwayVisual??undefined;
     const vehicleVisual=createCityVehicle(scene);visual=vehicleVisual;const car=vehicleVisual.root;
@@ -215,7 +217,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       streetDetails.update(focus,legacyLightingMode(next));walkwayVisual?.update(focus,legacyLightingMode(next));
     };
     const focusArchitecture=()=>{
-      const focus=detailPlan.focus;if(disposed||!focus)return false;setMode('observe');setLighting('night');viewName='外滩霓虹街区';
+      const focus=detailPlan.focus;if(disposed||!focus)return false;setMode('observe');viewName='中山东一路建筑';
       let dx=focus.x-focus.targetX,dz=focus.z-focus.targetZ;const originalDistance=Math.hypot(dx,dz),nx=dx/originalDistance,nz=dz/originalDistance;
       // Frame several street fronts at an angle; retain the verified street-side fallback.
       for(const along of [32,-32,20,-20]){
@@ -261,7 +263,10 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       resizeObserver?.disconnect(); keys.clear();
     };
     updateCar(); resize();
-    if(cityLook.getMode()==='night')focusArchitecture();
+    focusArchitecture();
+    const shadowMeshes=cityScene.meshes.filter(mesh=>mesh.getTotalVertices()>0&&!/sky|waypoint|destination/i.test(mesh.name)) as Mesh[];
+    for(const mesh of shadowMeshes)mesh.receiveShadows=!/water/i.test(mesh.name);
+    cityLook.registerShadowMeshes(shadowMeshes);
     scene.onAfterRenderObservable.addOnce(() => { if (!disposed) { ready = true; canvas.dataset.engineReady = 'true'; } });
     engine.runRenderLoop(() => {
       if (disposed || document.hidden) return;
@@ -280,6 +285,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
       }else if(controlMode==='walk'){characterVisual.update(0,0,dt);}
       const actor=controlMode==='walk'?walker:vehicle;
       const detailFocus=mode==='observe'?{x:observe.target.x,z:observe.target.z}:actor;
+      cityLook.updateFocus(detailFocus);
       streetDetails.update(detailFocus,legacyLightingMode(cityLook.getMode()));walkwayVisual?.update(detailFocus,legacyLightingMode(cityLook.getMode()));
       if(lifeEnabled){
         people=stepPedestrians(people,pedestrianRoutes,dt,{player:controlMode==='walk'?walker:null,vehicle,blocked:staticPeopleBlocked});

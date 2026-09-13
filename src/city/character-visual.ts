@@ -1,4 +1,4 @@
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
@@ -6,14 +6,14 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
 import type { Scene } from '@babylonjs/core/scene.js';
 
 export interface CharacterMaterials {
-  skin:StandardMaterial;shirt:StandardMaterial;accent:StandardMaterial;trousers:StandardMaterial;
-  hair:StandardMaterial;face:StandardMaterial;shoe:StandardMaterial;sole:StandardMaterial;
+  skin:PBRMaterial;shirt:PBRMaterial;accent:PBRMaterial;trousers:PBRMaterial;
+  hair:PBRMaterial;face:PBRMaterial;shoe:PBRMaterial;sole:PBRMaterial;
 }
-export interface CharacterMaterialPool { palettes:readonly CharacterMaterials[];materials:readonly StandardMaterial[];dispose():void }
-function makeMaterial(scene:Scene,name:string,color:string,owned:StandardMaterial[]):StandardMaterial {
-  const mat=new StandardMaterial(name,scene);
-  mat.diffuseColor=Color3.FromHexString(color);
-  mat.specularColor.set(.065,.065,.065);
+export interface CharacterMaterialPool { palettes:readonly CharacterMaterials[];materials:readonly PBRMaterial[];dispose():void }
+function makeMaterial(scene:Scene,name:string,color:string,owned:PBRMaterial[]):PBRMaterial {
+  const mat=new PBRMaterial(name,scene);
+  mat.albedoColor=Color3.FromHexString(color).toLinearSpace();
+  mat.metallic=0;mat.roughness=name.includes('skin')?.78:.84;
   mat.useLogarithmicDepth=true;
   owned.push(mat);
   return mat;
@@ -21,7 +21,7 @@ function makeMaterial(scene:Scene,name:string,color:string,owned:StandardMateria
 
 /** Six shared body materials plus three shirt/accent pairs; the pool owns all twelve. */
 export function createCharacterMaterialPool(scene:Scene):CharacterMaterialPool {
-  const materials:StandardMaterial[]=[];
+  const materials:PBRMaterial[]=[];
   const material=(name:string,color:string)=>makeMaterial(scene,`ambient-${name}`,color,materials);
   const common={skin:material('warm-skin','#C88B67'),trousers:material('navy-trousers','#293E4B'),
     hair:material('dark-hair','#302C2A'),face:material('face-details','#31272A'),
@@ -29,7 +29,6 @@ export function createCharacterMaterialPool(scene:Scene):CharacterMaterialPool {
   const palettes=[['#328D87','#DE845B'],['#BA705A','#D9C39B'],['#7084A1','#D4B762']].map(([shirt,accent],i)=>({
     ...common,shirt:material(`shirt-${i}`,shirt),accent:material(`accent-${i}`,accent),
   }));
-  for(const mat of materials)mat.freeze();
   let disposed=false;
   return {palettes:Object.freeze(palettes),materials:Object.freeze(materials),dispose(){
     if(disposed)return;disposed=true;
@@ -59,7 +58,7 @@ interface Limb {
 export function createCharacterVisual(scene: Scene, options: {id?:string;materials?:CharacterMaterials} = {}): CharacterVisual {
   const prefix=options.id??'walker';
   const root = new TransformNode(options.id??'original-city-walker', scene);
-  const meshes: Mesh[] = [], materials: StandardMaterial[] = [];
+  const meshes: Mesh[] = [], materials: PBRMaterial[] = [];
   const pivot = (name: string, parent: TransformNode, at: Point3) => {
     const node = new TransformNode(`${prefix}-${name}`, scene);
     node.parent = parent; node.position.set(...at);
@@ -74,17 +73,17 @@ export function createCharacterVisual(scene: Scene, options: {id?:string;materia
     trousers:material('navy-trousers','#293E4B'),hair:material('dark-hair','#302C2A'),face:material('face-details','#31272A'),
     shoe:material('cream-shoes','#E6DECB'),sole:material('shoe-soles','#536365'),
   };
-  const own = (mesh: Mesh, mat: StandardMaterial, parent: TransformNode, at: Point3) => {
+  const own = (mesh: Mesh, mat: PBRMaterial, parent: TransformNode, at: Point3) => {
     mesh.parent = parent; mesh.position.set(...at); mesh.material = mat;
     mesh.isPickable = false; meshes.push(mesh);
     return mesh;
   };
-  const box = (name: string, size: Point3, at: Point3, mat: StandardMaterial, parent = upperBody) =>
+  const box = (name: string, size: Point3, at: Point3, mat: PBRMaterial, parent = upperBody) =>
     own(MeshBuilder.CreateBox(`${prefix}-${name}`, { width: size[0], height: size[1], depth: size[2] }, scene), mat, parent, at);
-  const round = (name: string, size: Point3, at: Point3, mat: StandardMaterial, parent = upperBody, segments = 4) =>
+  const round = (name: string, size: Point3, at: Point3, mat: PBRMaterial, parent = upperBody, segments = 4) =>
     own(MeshBuilder.CreateSphere(`${prefix}-${name}`, { diameterX: size[0], diameterY: size[1], diameterZ: size[2], segments }, scene), mat, parent, at);
   const tapered = (name: string, height: number, top: number, bottom: number, depthScale: number,
-    at: Point3, mat: StandardMaterial, parent = upperBody) => {
+    at: Point3, mat: PBRMaterial, parent = upperBody) => {
     const mesh = own(MeshBuilder.CreateCylinder(`${prefix}-${name}`, {
       height, diameterTop: top, diameterBottom: bottom, tessellation: 8, subdivisions: 1,
     }, scene), mat, parent, at);
@@ -126,7 +125,6 @@ export function createCharacterVisual(scene: Scene, options: {id?:string;materia
     box(`sole-${side}`, [0.139, 0.025, 0.26], [0, -0.0725, 0.045], sole, ankle);
     limbs.push({ shoulder, elbow, hip, knee, ankle });
   }
-  for (const mat of materials) mat.freeze();
   const stats = {
     meshes: meshes.length,
     triangles: meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0),

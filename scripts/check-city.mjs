@@ -9,7 +9,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/v06');await mkdir(output,{recursive:true});
+const output=resolve(root,'artifacts/v07');await mkdir(output,{recursive:true});
 const probe=createPortProbe();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const testPort=probe.address().port;await new Promise(resolve=>probe.close(resolve));
 const server=await createServer({root,server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
 let browser;
@@ -45,7 +45,9 @@ try{
   await page.locator('#light-day').click();assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.lighting),'day');
   await page.getByRole('button',{name:'开始驾驶',exact:true}).click();
   assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'drive');
-  await page.keyboard.down('w');await page.waitForTimeout(1800);await page.keyboard.up('w');
+  await page.keyboard.down('w');
+  try{await page.waitForFunction(()=>{const s=window.__GTA_SH__.state,p=window.__GTA_SH__.spawn;return Math.hypot(s.x-p.x,s.z-p.z)>.8;},null,{timeout:20000});}
+  finally{await page.keyboard.up('w');}
   const moved=await page.evaluate(()=>window.__GTA_SH__.state);
   const distance=Math.hypot(moved.x-baseline.spawn.x,moved.z-baseline.spawn.z);
   assert(distance>.5,`Vehicle did not move from safe spawn: ${distance}m`);
@@ -53,7 +55,7 @@ try{
   const braked=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.abs(braked.speed)<Math.abs(moved.speed)+.01);
   await page.screenshot({path:resolve(output,'shanghai-driving-day.png'),fullPage:true});
   await page.locator('#lighting-button').click();await page.waitForTimeout(300);await page.screenshot({path:resolve(output,'shanghai-driving-dusk.png'),fullPage:true});
-  await page.keyboard.down('w');await page.waitForTimeout(400);await page.keyboard.up('w');assert(Math.abs((await page.evaluate(()=>window.__GTA_SH__.state)).speed)>0,'Driving input resumes after clicking the lighting button');
+  await page.keyboard.down('w');try{await page.waitForFunction(()=>Math.abs(window.__GTA_SH__.state.speed)>.1,null,{timeout:15000});}finally{await page.keyboard.up('w');}
   await page.keyboard.press('r');await page.waitForTimeout(200);
   const reset=await page.evaluate(()=>window.__GTA_SH__.state);assert(Math.hypot(reset.x-baseline.spawn.x,reset.z-baseline.spawn.z)<.01);assert.equal(reset.speed,0);
   await page.keyboard.press('c');assert.equal(await page.evaluate(()=>window.__GTA_SH__.state.mode),'observe');
@@ -143,6 +145,6 @@ try{
   await page.addInitScript(()=>{const original=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='gta-shanghai-exploration-v1')throw new DOMException('Test blocked storage','QuotaExceededError');return original.call(this,key,value);};});
   await page.reload({waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});await page.locator('#mission-start').click();
   assert(await page.evaluate(()=>window.__GTA_SH__.exploration.progress.started));assert.equal(await page.evaluate(()=>window.__GTA_SH__.exploration.storageAvailable),false);assert.match(await page.locator('#mission-save').innerText(),/本次页面/);assert.deepEqual(errors,[]);
-  const result={status:'passed',version:'0.6.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
+  const result={status:'passed',version:'0.7.0',checkedAt:new Date().toISOString(),counts:baseline.counts,source:baseline.source,spawn:baseline.spawn,landmarks:baseline.state.landmarks,streets:baseline.state.streets,vehicle:baseline.state.vehicle,character:baseline.state.character,exploration:{plan:activity.plan,persistedProgress:restored,blockedSaveHandled:true},walking:{walkSpeed:walked.speed,runSpeed:ran.speed,parkedVehicleUnchanged:true,firstPointReachedByKeyboard:true},stableResources:resourcesAfter,drivingDistanceMetres:distance,landmarkButtons:placeCount,roadSearchResults:queryMatches,checks:['real OSM city and four landmarks','day/dusk resource stability','drive/observe controls','moving exit denied','safe F exit and nearby entry','distant F and button entry denied','camera-relative walk and run','parked car stays stationary','observer focus does not teleport walker','first exploration point reached by real keyboard movement','observer and distant mission completion denied','progress survives reload','blocked localStorage degrades without crash','search/resize and load error recovery','no unexpected browser errors'],limitations:['Original procedural character and planar movement; no crowds, surveyed terrain, or full body physics benchmark.']};
   await writeFile(resolve(output,'browser-verification.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));
 }finally{await browser?.close();await server.close();}

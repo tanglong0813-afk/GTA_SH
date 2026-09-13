@@ -1,11 +1,10 @@
-import { FresnelParameters } from '@babylonjs/core/Materials/fresnelParameters';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
-import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Mesh } from '@babylonjs/core/Meshes/mesh';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder';
-import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
-import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
-import type { Scene } from '@babylonjs/core/scene';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
+import { Color3 } from '@babylonjs/core/Maths/math.color.js';
+import { Mesh } from '@babylonjs/core/Meshes/mesh.js';
+import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode.js';
+import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData.js';
+import type { Scene } from '@babylonjs/core/scene.js';
 import type { LightingMode } from './look.ts';
 
 export interface VehicleVisual {
@@ -23,12 +22,12 @@ export function createCityVehicle(scene: Scene): VehicleVisual {
   const root = new TransformNode('original-city-coupe', scene);
   const coachwork = new TransformNode('coupe-coachwork', scene);
   coachwork.parent = root;
-  const meshes: Mesh[] = [], ownedMaterials: StandardMaterial[] = [];
+  const meshes: Mesh[] = [], ownedMaterials: PBRMaterial[] = [];
   const material = (name: string, color: string, shine = 0.15) => {
-    const mat = new StandardMaterial(`coupe-${name}`, scene);
-    mat.diffuseColor = Color3.FromHexString(color);
-    mat.specularColor = new Color3(shine, shine, shine);
-    mat.specularPower = 64;
+    const mat = new PBRMaterial(`coupe-${name}`, scene);
+    mat.albedoColor = Color3.FromHexString(color).toLinearSpace();
+    mat.metallic = 0; mat.roughness = Math.max(.16, .82 - shine * .75); mat.maxSimultaneousLights = 2;
+    mat.enableSpecularAntiAliasing = true;
     mat.useLogarithmicDepth = true;
     ownedMaterials.push(mat);
     return mat;
@@ -40,21 +39,18 @@ export function createCityVehicle(scene: Scene): VehicleVisual {
   const alloy = material('alloy', '#A2AAA8', 0.75);
   const head = material('headlamps', '#DDDCC5', 0.7);
   const tail = material('taillamps', '#9F302A', 0.4);
-  for (const mat of [paint, glass]) {
-    mat.reflectionTexture = scene.environmentTexture;
-    mat.reflectionFresnelParameters = new FresnelParameters({ bias: 0.02, power: 3,
-      leftColor: Color3.White().scale(mat === glass ? 0.55 : 0.24), rightColor: Color3.White().scale(0.025) });
-  }
-  const own = (mesh: Mesh, mat: StandardMaterial, parent = coachwork) => {
+  paint.metallic = .18; paint.clearCoat.isEnabled = true; paint.clearCoat.intensity = .7; paint.clearCoat.roughness = .2;
+  glass.indexOfRefraction = 1.5; rubber.roughness = .96; alloy.metallic = .82;
+  const own = (mesh: Mesh, mat: PBRMaterial, parent = coachwork) => {
     mesh.parent = parent; mesh.material = mat; mesh.isPickable = false; meshes.push(mesh);
     return mesh;
   };
-  const box = (name: string, size: Point3, at: Point3, mat: StandardMaterial, parent = coachwork) => {
+  const box = (name: string, size: Point3, at: Point3, mat: PBRMaterial, parent = coachwork) => {
     const mesh = own(MeshBuilder.CreateBox(name, { width: size[0], height: size[1], depth: size[2] }, scene), mat, parent);
     mesh.position.set(...at);
     return mesh;
   };
-  const panels = (name: string, faces: Point3[][], mat: StandardMaterial) => {
+  const panels = (name: string, faces: Point3[][], mat: PBRMaterial) => {
     const mesh = own(new Mesh(name, scene), mat), data = new VertexData();
     const positions: number[] = [], indices: number[] = [], normals: number[] = [];
     for (const face of faces) {
@@ -136,7 +132,7 @@ export function createCityVehicle(scene: Scene): VehicleVisual {
     // These lens colours change with lighting; keep their GPU uniforms live.
   };
   setMode(mode);
-  for (const mat of ownedMaterials) if(mat!==head&&mat!==tail)mat.freeze();
+  // Keep material uniforms live with the shared HDR and shadow passes.
   const stats = { meshes: meshes.length, triangles: meshes.reduce((sum, mesh) => sum + mesh.getTotalIndices() / 3, 0) };
   return {
     root, stats, setMode,

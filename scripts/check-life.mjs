@@ -8,7 +8,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const tools=JSON.parse((await readFile(resolve(root,'.local/toolchain.json'),'utf8')).replace(/^\uFEFF/,''));
 process.env.PLAYWRIGHT_BROWSERS_PATH=tools.playwrightBrowsers;
 const {chromium}=await import('playwright');
-const output=resolve(root,'artifacts/v06');await mkdir(output,{recursive:true});
+const output=resolve(root,'artifacts/v07');await mkdir(output,{recursive:true});
 const probe=createPortProbe();await new Promise(resolve=>probe.listen(0,'127.0.0.1',resolve));const testPort=probe.address().port;await new Promise(resolve=>probe.close(resolve));
 const server=await createServer({root,server:{host:'127.0.0.1',port:testPort,strictPort:true},clearScreen:false});
 let browser;
@@ -18,7 +18,7 @@ try{
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[];
   page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   const ready=()=>page.waitForFunction(()=>window.__GTA_SH__?.ready,null,{timeout:120000});
-  console.log('Loading v0.6 walkways and city life at isolated port',address.port);
+  console.log('Loading v0.7 walkways and city life at isolated port',address.port);
   page.on('requestfailed',request=>console.log('Request failure:',request.url(),request.failure()?.errorText));
   await page.goto(`http://127.0.0.1:${address.port}`,{waitUntil:'domcontentloaded',timeout:120000});await ready();
   await page.locator('#light-day').click();
@@ -63,6 +63,6 @@ try{
   await page.reload({waitUntil:'domcontentloaded'});await ready();const fallback=await page.evaluate(()=>window.__GTA_SH__.state);
   assert.equal(fallback.walkways.available,false);assert.equal(fallback.pedestrians.total,0);assert.equal(fallback.landmarks.loaded,4);assert(await page.locator('#promenade-focus').isDisabled());assert.deepEqual(errors,[]);
   await page.unroute('**/city/walkways.json');await page.reload({waitUntil:'domcontentloaded'});await ready();assert(await page.evaluate(()=>window.__GTA_SH__.state.walkways.available));assert.deepEqual(errors,[]);
-  const report={status:'passed',version:'0.6.0',checkedAt:new Date().toISOString(),walkways:near.walkways,pedestrians:{total:initial.pedestrians.total,visibleNearBund:near.pedestrians.visible,moved:true,pausedWithoutChangingPosition:true,resourcesStable:true},realWalking:{reached:true,arrival:{x:arrival.x,z:arrival.z},target},optionalLayerFailureHandled:true,unexpectedErrors:errors};
+  const report={status:'passed',version:'0.7.0',checkedAt:new Date().toISOString(),walkways:near.walkways,pedestrians:{total:initial.pedestrians.total,visibleNearBund:near.pedestrians.visible,moved:true,pausedWithoutChangingPosition:true,resourcesStable:true},realWalking:{reached:true,arrival:{x:arrival.x,z:arrival.z},target},optionalLayerFailureHandled:true,unexpectedErrors:errors};
   await writeFile(resolve(output,'life-verification.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
 }finally{await browser?.close();await server.close();}

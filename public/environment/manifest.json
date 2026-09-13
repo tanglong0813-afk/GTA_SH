@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "retrieved": "2026-09-13T17:18:40.6807002+08:00",
+  "source": "Poly Haven",
+  "assets": [
+    {
+      "mode": "day",
+      "asset": "rustig_koppie_puresky",
+      "file": "rustig_koppie_puresky_2k.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/rustig_koppie_puresky_2k.hdr",
+      "metadata": "https://api.polyhaven.com/files/rustig_koppie_puresky",
+      "page": "https://polyhaven.com/a/rustig_koppie_puresky",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "bytes": 4047254,
+      "md5": "08c11a244add6ef1c3e027234c1fdd22",
+      "sha256": "e70bf97a44982db07fb952b1f74c07e818649c2bbdfeb6ad4f98af7b4431a38f"
+    },
+    {
+      "mode": "dusk",
+      "asset": "belfast_sunset_puresky",
+      "file": "belfast_sunset_puresky_2k.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/2k/belfast_sunset_puresky_2k.hdr",
+      "metadata": "https://api.polyhaven.com/files/belfast_sunset_puresky",
+      "page": "https://polyhaven.com/a/belfast_sunset_puresky",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "bytes": 4563204,
+      "md5": "4bb56d6163ef1c7ec762e4a7ef8ede81",
+      "sha256": "273003109ca1cfb798ce6b96e09ac8440f763d0ef0c376bbe77492613540b4a3"
+    },
+    {
+      "mode": "night",
+      "asset": "rooftop_night",
+      "file": "rooftop_night_1k.hdr",
+      "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/rooftop_night_1k.hdr",
+      "metadata": "https://api.polyhaven.com/files/rooftop_night",
+      "page": "https://polyhaven.com/a/rooftop_night",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://polyhaven.com/license",
+      "bytes": 1624479,
+      "md5": "c812bf5033f4b57c0f769a71267471d4",
+      "sha256": "ae4b5c0ce8ad9e69be22ab485197bec8e90a40205e76ea1a1f491c74fb554500"
+    }
+  ]
+}

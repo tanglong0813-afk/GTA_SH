@@ -1,6 +1,6 @@
 # GTA_SH 开发约定
 
-- 当前 v0.6 增加首批48栋精细立面和赛博夜景，保留v0.5同源OSM城市/步道、驾驶/步行/8位环境行人/探索。尚非摄影级城市，普通建筑其余区域、车流和精细交通结构仍待完善。
+- 当前v0.7按用户指定的GTA_SZ建筑方向独立重做：八类PBR基础立面、48栋近景构件、真实HDR/ACES和近景PCF阴影，默认日光。保留上海地图、地标与原玩法，尚非逐栋实景复刻。
 - 启动 `start.cmd`；单元与几何检查 `test.cmd`；构建 `build.cmd`；城市数据 `prepare-city.cmd`；地标资源 `build-landmarks.cmd`；浏览器 `npm run check:city`（先初始化本地工具环境）。
 - 工具从 `.local/toolchain.json` 读取。GIS 使用项目 `.venv`；bpy 使用 Blender 自带 Python。不修改全局 PATH 或用户 Blender 配置。
 - 地图 bbox `[121.46,31.20,121.535,31.26]`，EPSG:32651，原点 `[121.49,31.23]`，x东/z北，1单位1米。坐标、范围改变后需要重建地标位置/替换ID并实机核验。
@@ -17,7 +17,8 @@
 - 树椅必须保留osm/authored来源区别。当前authored布局只在已核验源SHA下启用，保留原探索点7m通行区。新增源快照后重新核验任务保留区。
 - NPC最多8人，路线只初始化一次；步态按实际距离。暂停后隐藏且不阻挡；恢复时与玩家/车辆重叠者暂时隐藏并解除其碰撞，安全后恢复，不重置路线。共享人物材质由池释放，玩家无参API保留自有材质。
 - Babylon Vector3的坐标是原型getter；传递位置时显式读取x/y/z，不用对象展开。灯、树椅和行人的资源数不能随昼暮或显隐更新增长。
-- LightingMode为day/dusk/night，默认night；L循环night→day→dusk。旧车辆/路灯/步道接口用legacyLightingMode将night映射到dusk。UI和灯光所有权由scene统一管理。
-- 精细立面只沿来源外环，过滤内部/遮挡面和四座地标区域；上限48楼/80面/3600窗，渲染额外<300k三角面/<160mesh。原数据和实体碰撞保持来源定义；饰件、招牌、风格分类不能当作实测细节。
-- Glow不能用included-only跳过不发光墙：所有opaque写黑色遮挡，仅registered提供emission。背景StandardMaterial以emissiveTexture.level控制窗光，emissiveColor保持0，避免整栋/屋顶发白。
-- 运行时变色材质不可在更新后立即freeze：这会使GPU UBO保留旧颜色。look、发光窗/牌、车灯和路灯lens保持动态；静态材质仍可冻结。真实浏览器画面与GPU更新是验收依据，NullEngine颜色值不足以证明显示正确。
+- LightingMode为day/dusk/night，默认day；L循环day→dusk→night。沿街建筑只移动镜头且保留当前光照。原操作的night→dusk映射保留，材质现为PBR。
+- 近景构件沿源外环，过滤内部/遮挡面和地标区域；上限48楼/80面，附加模型<160k三角面/<100mesh。禁止恢复v0.6整面skin/彩色窗块/霓虹店招。类别、配色和饰件为艺术近似。
+- 受光场景材质采用PBR，兼容HDR漫反射与弱补光；不要让旧Standard材质在阴影中发黑后靠提高全局补光掩盖。显示HEX解码线性一次，albedo图标记sRGB、normal/ORM标记linear，玻璃metallic=0。
+- HDR按public/environment/manifest.json校验字节与SHA后解码，保留完整辐射；天空/IBL/太阳朝向同步，加载20秒截止且迟到资源释放。ACES只应用一次，不做无依据的IBL峰值截断。
+- 阴影固定2灯、2048 PCF、240m/最多120个caster，随观察或角色焦点更新。动态材质保持unfrozen；真实GPU画面是验收依据，NullEngine颜色值不足以证明显示正确。

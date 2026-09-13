@@ -1,5 +1,5 @@
 import { Constants } from '@babylonjs/core/Engines/constants.js';
-import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js';
+import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture.js';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js';
 import { Color3 } from '@babylonjs/core/Maths/math.color.js';
@@ -27,7 +27,7 @@ const GROUND_Y = .085;
 const SPAWN = { x: -301.106, z: 728.178 };
 const emptyGeometry = (): Geometry => ({ positions: [], normals: [], indices: [], uvs: [] });
 
-function meshFromGeometry(name: string, geometry: Geometry, material: StandardMaterial, scene: Scene): Mesh {
+function meshFromGeometry(name: string, geometry: Geometry, material: PBRMaterial, scene: Scene): Mesh {
   const mesh = new Mesh(name, scene);
   const vertices = new VertexData();
   vertices.positions = geometry.positions;
@@ -61,6 +61,7 @@ function stoneTexture(scene: Scene): RawTexture {
   const texture = new RawTexture(pixels, size, size, Constants.TEXTUREFORMAT_RGB, scene, true, false,
     Texture.TRILINEAR_SAMPLINGMODE, Constants.TEXTURETYPE_UNSIGNED_BYTE);
   texture.name = 'walkway-stone-pattern';
+  texture.gammaSpace = true;
   texture.wrapU = texture.wrapV = Texture.WRAP_ADDRESSMODE;
   texture.anisotropicFilteringLevel = 8;
   return texture;
@@ -194,11 +195,11 @@ function nearestPathPoint(data: WalkwayData): { x: number; z: number } | null {
 }
 
 export function createWalkwayVisual(scene: Scene, data: WalkwayData): WalkwayVisual {
-  const ownedMeshes: Mesh[] = [], ownedMaterials: StandardMaterial[] = [];
-  const material = (name: string, color: string) => {
-    const result = new StandardMaterial(name, scene);
-    result.diffuseColor = Color3.FromHexString(color);
-    result.specularColor = Color3.Black();
+  const ownedMeshes: Mesh[] = [], ownedMaterials: PBRMaterial[] = [];
+  const material = (name: string, color: string, roughness = .85, metallic = 0) => {
+    const result = new PBRMaterial(name, scene);
+    result.albedoColor = Color3.FromHexString(color).toLinearSpace();
+    result.metallic = metallic; result.roughness = roughness;
     result.backFaceCulling = false;
     result.useLogarithmicDepth = true;
     ownedMaterials.push(result);
@@ -206,13 +207,12 @@ export function createWalkwayVisual(scene: Scene, data: WalkwayData): WalkwayVis
   };
   const stone = material('walkway-stone', '#FFFFFF');
   const texture = stoneTexture(scene);
-  stone.diffuseTexture = texture;
-  const bark = material('walkway-tree-bark', '#736454');
+  stone.albedoTexture = texture;
+  const bark = material('walkway-tree-bark', '#736454', .88);
   const leaves = material('walkway-tree-leaves', '#536F43');
   const tips = material('walkway-tree-tips', '#6B844E');
-  const wood = material('walkway-bench-wood', '#A18058');
-  const steel = material('walkway-bench-steel', '#3D4946');
-  for (const owned of ownedMaterials) owned.freeze();
+  const wood = material('walkway-bench-wood', '#A18058', .78);
+  const steel = material('walkway-bench-steel', '#3D4946', .5, .5);
   let pavingTriangles = 0;
   for (const [key, tile] of pavingGeometry(data)) {
     const mesh = meshFromGeometry(`walkway-paving:${key}`, tile, stone, scene);
