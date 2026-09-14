@@ -36,6 +36,8 @@ import {createElevationCollision} from './elevation-collision.ts';
 import {clipElevatedCamera} from './bridge-camera.ts';
 import {createElevatedRoadVisual} from './elevated-road-visual.ts';
 import {GROUND_ROAD_Y,type ElevationDemo,type ElevationPlan} from './elevation-types.ts';
+import {registerCityShaders} from './shader-library.ts';
+import {getTerminalShaderError} from './shader-status.ts';
 
 export type CityMode = 'observe' | 'drive' | 'walk';
 export interface CityState {
@@ -76,6 +78,7 @@ const CONTROL_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowD
 const typingTarget = (target: EventTarget | null) => target instanceof Element && !!target.closest('input,textarea,select,button,a,[contenteditable]:not([contenteditable="false"]),[role="textbox"]');
 
 export async function createCityScene(canvas: HTMLCanvasElement, data: CityData, signal?:AbortSignal,onMessage?:(message:string)=>void): Promise<CityView> {
+  registerCityShaders();
   canvas.dataset.engineReady = 'false';
   if (!Engine.IsSupported) throw new Error('当前浏览器不支持 WebGL。');
   const engine = new Engine(canvas, true, { stencil: true, powerPreference: 'high-performance',doNotHandleContextLost:true }, false);
@@ -318,7 +321,7 @@ export async function createCityScene(canvas: HTMLCanvasElement, data: CityData,
     scene.onAfterRenderObservable.add(()=>{
       if(disposed)return;
       const shaderErrors:string[]=[];
-      if(!ready){for(const mesh of trackedMeshes){for(const sub of mesh.subMeshes??[]){const reason=sub.effect?.getCompilationError();if(reason&&!shaderErrors.includes(reason))shaderErrors.push(reason);}if(shaderErrors.length>=3)break;}}
+      if(!ready){for(const mesh of trackedMeshes){for(const sub of mesh.subMeshes??[]){const reason=sub.effect?getTerminalShaderError(sub.effect):null;if(reason){const diagnostic=`${mesh.material?.name??mesh.name}: ${reason}`;if(!shaderErrors.includes(diagnostic))shaderErrors.push(diagnostic);}}if(shaderErrors.length>=3)break;}}
       const result=readiness.observe({buildingDraws,objectDraws,elapsedMs:performance.now()-renderStart,contextLost:false,shaderErrors});
       graphics={...result,buildingDraws,objectDraws,webGLVersion:engine.webGLVersion,shaderErrors};ready=result.ready;canvas.dataset.engineReady=String(ready);
     });

@@ -11,7 +11,7 @@ if (!app) throw new Error('页面缺少应用容器');
 app.innerHTML = `
   <aside class="sidebar">
     <a class="brand" href="#" aria-label="上海 GTA 首页"><span class="brand-symbol">沪</span><span>SHANGHAI<span class="brand-sub">OPEN CITY / GTA SH</span></span></a>
-    <div class="edition"><span class="signal-dot"></span>高架与匝道 · v0.9</div>
+    <div class="edition"><span class="signal-dot"></span>高架与匝道 · v0.9.1</div>
     <h1>沿江而行<span>黄浦江两岸</span></h1>
     <p class="intro">从外滩到陆家嘴，沿江看见上海。</p>
     <div class="mode-switch" aria-label="控制模式">

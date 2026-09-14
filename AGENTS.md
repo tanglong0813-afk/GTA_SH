@@ -32,3 +32,6 @@
 - v0.9运行时buildElevationPlan从源道路生成估算高度，原city/PBF不变。仅原始共享顶点形成连接；重采样点/投影交叉不得接路。基准y=.075，每层约6m，最大中心线坡度.08，每≤4m采样；*_link按连接主线估算上限。几何与支持面必须对齐，圆接缝不得把斜坡高度锁成平顶。
 - 高架actor始终保留surfaceId/y/pitch；地面不能吸附到头顶桥面，高处不能fallback地面，完整车身需连续支持。高度碰撞区分建筑体积、水域支撑、树/椅/标牌实际顶高与地面NPC。出入口、R与公园快速到达检查/重置支持面，探索进度只在地面记点。
 - 两个跟随镜头在最终平滑之后裁剪桥底/结构视线。高架结构合并网格、共享材质，无新增灯；柱位避下方道路、水域、建筑和绿地，属于美术估计。显式到匝道起点须停车；地图浏览仍不移动玩家。
+
+- v0.9.1创建场景前registerCityShaders，GLSL与includes随前端打包；Vite cityShaderAssets提供src/Shaders/*.fx并向dist输出相同资源。未知shader必须纯文本404，不能被SPA返回HTML。新增材质shader时同步注册库与优化入口，保留Babylon许可证。
+- getCompilationError可能是异步fallback留下的旧错误。仅allFallbacksProcessed且effect不可用才作终态失败；仍要求实际建筑和其他物体主画面绘制。新增修复需用缺失ShaderStore/HTML误返回的真实浏览器回归验证，不能只用NullEngine。预览缓存改用.cache/vite-preview-v091，与测试缓存继续分离。

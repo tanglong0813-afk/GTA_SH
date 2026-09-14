@@ -1,6 +1,6 @@
 {
   "name": "gta-shanghai",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -19,7 +19,8 @@
     "check:startup": "node scripts/check-startup.mjs",
     "test:launcher": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/launcher-policy.test.ps1 && node --test tests/launcher-integration.test.mjs",
     "check:park": "node scripts/check-park.mjs",
-    "check:elevation": "node scripts/check-elevation.mjs"
+    "check:elevation": "node scripts/check-elevation.mjs",
+    "check:shaders": "node scripts/check-shader-startup.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "8.56.2",
@@ -29,6 +30,7 @@
     "@gltf-transform/core": "4.5.0",
     "@gltf-transform/extensions": "4.5.0",
     "@gltf-transform/functions": "4.5.0",
+    "@types/node": "24.13.4",
     "meshoptimizer": "1.2.0",
     "playwright": "1.63.0",
     "typescript": "5.9.3",
