@@ -28,9 +28,10 @@ export interface CityLook {
   applyImportedMaterial(material:Material):void;
   registerGlowMeshes(meshes:readonly Mesh[]):void;
   registerShadowMeshes(meshes:readonly Mesh[]):void;
+  unregisterShadowMeshes(meshes:readonly Mesh[]):void;
   updateFocus(focus:{x:number;z:number}):void;
   attachCameras(cameras:readonly Camera[]):void;
-  readonly stats:Readonly<{glowEnabled:boolean;glowMeshes:number;environmentReady:boolean;environmentMode:string;shadowCasters:number;shadowMapSize:number}>;
+  readonly stats:Readonly<{glowEnabled:boolean;glowMeshes:number;environmentReady:boolean;environmentMode:string;shadowCasters:number;shadowMapSize:number;registeredCasters:number}>;
   dispose():void;
 }
 
@@ -116,7 +117,7 @@ export function createCityLook(scene:Scene):CityLook {
     refreshShadows(true);
   };
   const stats=Object.freeze({glowEnabled:false,glowMeshes:0,get environmentReady(){return !disposed&&environment.readyForMode;},
-    get environmentMode(){return environment.modeDescription;},get shadowCasters(){return disposed?0:shadowMap.renderList?.length??0;},shadowMapSize:SHADOW_SIZE});
+    get environmentMode(){return environment.modeDescription;},get shadowCasters(){return disposed?0:shadowMap.renderList?.length??0;},shadowMapSize:SHADOW_SIZE,get registeredCasters(){return candidates.size;}});
   setMode('day');
   return {materials,facadeMaterials:urban.families,roofMaterial:urban.roof,
     buildingMaterials:{glass:urban.families.curtain,masonry:urban.families['stone-mixed'],concrete:urban.families['slab-residential']},
@@ -132,6 +133,11 @@ export function createCityLook(scene:Scene):CityLook {
         candidates.add(mesh);
       }
       refreshShadows(true);
+    },
+    unregisterShadowMeshes(meshes){
+      if(disposed)return;
+      for(const mesh of meshes){candidates.delete(mesh);const previous=receivers.get(mesh);if(previous!==undefined&&!mesh.isDisposed())mesh.receiveShadows=previous;receivers.delete(mesh);}
+      refreshShadows(false);
     },
     applyImportedMaterial(material){
       if(disposed||!(material instanceof StandardMaterial||material instanceof PBRMaterial))return;

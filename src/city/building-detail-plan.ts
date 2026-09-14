@@ -73,10 +73,10 @@ function exteriorClear(a:Point2,b:Point2,normal:Point2,collision:CityCollision):
   }
   return true;
 }
-function sourceFaces(building:CityBuilding,collision:CityCollision,spawn:Point2):FaceCandidate[]{
+function sourceFaces(building:CityBuilding,collision:CityCollision,spawn:Point2,heightLimit=26):FaceCandidate[]{
   const ring=building.rings[0],area=signedArea(ring);
   if(!Number.isFinite(area)||Math.abs(area)<1)return [];
-  const maxY=Math.min(building.height-.2,26),minY=Math.max(.12,building.minHeight+.12);
+  const maxY=Math.min(building.height-.2,heightLimit),minY=Math.max(.12,building.minHeight+.12);
   const rows=Math.max(0,Math.min(6,Math.floor((maxY-4.2-2.2+1e-9)/3.4)+1));
   if(rows<1||maxY<=minY)return [];
   const candidates:FaceCandidate[]=[],used=new Set<string>();
@@ -164,4 +164,30 @@ export function planBuildingDetails(data:CityData):BuildingDetailPlan{
     if(desiredRows[index]>=row&&face.rows===row-1&&windowCount+face.columns<=MAX_WINDOWS){face.rows++;windowCount+=face.columns;}
   }
   return {facades:selectedFaces,buildingIds:selected.map(item=>item.id),windowCount,focus:cameraFocus(selectedFaces,collision,spawn)};
+}
+
+export interface BuildingDetailTilePlan { id:string;x:number;z:number;plan:BuildingDetailPlan }
+/** Offline, complete map pass. Runtime residency supplies the budget formerly
+ * spent on one fixed 48-building district. Source footprints are never altered. */
+export function planBuildingDetailTiles(data:CityData):BuildingDetailTilePlan[]{
+  const buildings=data.buildings.filter(b=>validRings(b.rings)&&Number.isFinite(b.height)&&Number.isFinite(b.minHeight));
+  const roads=data.roads.filter(r=>!r.bridge&&!r.tunnel&&r.layer===0&&r.width>0&&r.points.length>1&&r.points.every(finitePoint));
+  if(!roads.length)return [];
+  const collision=createCityCollision({...data,roads,buildings:buildings.filter(b=>b.minHeight<2)});
+  const tiles=new Map<string,BuildingDetailTilePlan>();
+  for(const building of [...buildings].sort((a,b)=>compare(a.id,b.id))){
+    if(building.minHeight>=2||building.height<8||isLandmark(building))continue;
+    const ring=building.rings[0].slice(0,-1),cx=ring.reduce((sum,p)=>sum+p[0],0)/ring.length,cz=ring.reduce((sum,p)=>sum+p[1],0)/ring.length;
+    const ix=Math.floor(cx/640),iz=Math.floor(cz/640),id=`${ix}_${iz}`;
+    const existing=tiles.get(id);
+    if(existing&&(existing.plan.buildingIds.length>=120||existing.plan.facades.length>=180))continue;
+    const candidates=sourceFaces(building,collision,[cx,cz],Math.min(building.height-.2,75));
+    if(!candidates.length)continue;
+    const tile=existing??{id,x:ix*640+320,z:iz*640+320,plan:{facades:[],buildingIds:[],windowCount:0,focus:null}};
+    const faces=candidates.slice(0,180-tile.plan.facades.length).map(c=>c.facade);
+    tile.plan.facades.push(...faces);tile.plan.buildingIds.push(building.id);
+    tile.plan.windowCount+=faces.reduce((sum,f)=>sum+f.rows*f.columns,0);
+    tiles.set(id,tile);
+  }
+  return [...tiles.values()].sort((a,b)=>compare(a.id,b.id));
 }

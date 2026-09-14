@@ -95,6 +95,15 @@ test('day and dusk keys illuminate the selected Shanghai street side and night h
   look.dispose();scene.dispose();engine.dispose();
 });
 
+test('streamed shadow registration releases references before tile meshes are disposed',async()=>{
+  const {engine,scene}=setup(),look=createCityLook(scene);await look.ready;
+  const material=new PBRMaterial('stream-test',scene),mesh=MeshBuilder.CreateBox('streamed-facade',{size:2},scene);mesh.material=material;
+  look.registerShadowMeshes([mesh]);assert.equal(look.stats.registeredCasters,1);
+  look.unregisterShadowMeshes([mesh]);assert.equal(look.stats.registeredCasters,0);assert.equal(look.stats.shadowCasters,0);
+  for(let i=0;i<20;i++){look.registerShadowMeshes([mesh]);look.unregisterShadowMeshes([mesh]);}
+  assert.equal(look.stats.registeredCasters,0);mesh.dispose();material.dispose();look.dispose();scene.dispose();engine.dispose();
+});
+
 test('shadow caster registration excludes ground and distant objects and caps the nearby list',async()=>{
   const {engine,scene}=setup();const look=createCityLook(scene);await look.ready;
   const material=new PBRMaterial('test-wall',scene);

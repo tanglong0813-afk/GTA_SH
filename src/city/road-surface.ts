@@ -7,7 +7,8 @@ export interface RoadSurface {
  pitchAt(pose:SurfacePose,yaw:number):number;
  ceilingAt(x:number,z:number,aboveY:number):number|null;
 }
-export function groundPose(x:number,z:number):SurfacePose{return{x,z,y:GROUND_ROAD_Y,surfaceId:null,pitch:0};}
+const flatGround=()=>GROUND_ROAD_Y;
+export function groundPose(x:number,z:number,heightAt:(x:number,z:number)=>number=flatGround):SurfacePose{return{x,z,y:heightAt(x,z),surfaceId:null,pitch:0};}
 
 const CELL=64,EPS=1e-6;
 type Vertex={x:number;z:number;y:number};
@@ -23,7 +24,7 @@ function triangleHeight(x:number,z:number,a:Vertex,b:Vertex,c:Vertex):number|nul
 }
 
 /** Stateful support selection: vertical overlap is never an instruction to change decks. */
-export function createRoadSurface(plan:ElevationPlan):RoadSurface{
+export function createRoadSurface(plan:ElevationPlan,groundHeightAt:(x:number,z:number)=>number=flatGround):RoadSurface{
  const buckets=new Map<string,Segment[]>(),junctions=new Map<string,RoadJunction[]>();
  for(const junction of plan.junctions)for(const id of junction.roadIds){const entries=junctions.get(id)??[];entries.push(junction);junctions.set(id,entries);}
  for(const road of plan.profiles){
@@ -80,7 +81,7 @@ export function createRoadSurface(plan:ElevationPlan):RoadSurface{
  const sample=(x:number,z:number,previous:SurfacePose):SurfacePose|null=>{
   if(![x,z,previous.x,previous.y,previous.z].every(Number.isFinite))return null;
   if(previous.surfaceId!==null&&!plan.byRoadId.has(previous.surfaceId))return null;
-  const candidates=hits(x,z),maximumChange=Math.hypot(x-previous.x,z-previous.z)*(ROAD_GRADE_LIMIT+.005)+.004;
+  const candidates=hits(x,z),travel=Math.hypot(x-previous.x,z-previous.z),maximumChange=travel*(ROAD_GRADE_LIMIT+.005)+.004,groundY=groundHeightAt(x,z);
   const continuous=candidates.filter(hit=>Math.abs(hit.y-previous.y)<=maximumChange);
   if(previous.surfaceId!==null){
    const same=continuous.filter(hit=>hit.segment.road.roadId===previous.surfaceId).sort((a,b)=>a.distance-b.distance)[0];
@@ -88,25 +89,27 @@ export function createRoadSurface(plan:ElevationPlan):RoadSurface{
    // A neighbouring strip wins over the old road's round cap after the actual join.
    if(adjacent&&(!same||adjacent.distance<same.distance-EPS))return pose(x,z,adjacent);
    if(same)return pose(x,z,same);
-   if(Math.abs(previous.y-GROUND_ROAD_Y)<=maximumChange&&nearJunction(previous,x,z,null))return groundPose(x,z);
+   if(Number.isFinite(groundY)&&Math.abs(previous.y-groundY)<=maximumChange&&nearJunction(previous,x,z,null))return groundPose(x,z,groundHeightAt);
    return null;
   }
-  if(Math.abs(previous.y-GROUND_ROAD_Y)>.004)return null;
+  if(!Number.isFinite(groundY)||!Number.isFinite(groundHeightAt(previous.x,previous.z))||Math.abs(previous.y-groundHeightAt(previous.x,previous.z))>.004||Math.abs(previous.y-groundY)>travel*.35+.004)return null;
   const entrance=continuous.filter(hit=>nearJunction(previous,x,z,hit.segment.road.roadId)).sort((a,b)=>a.distance-b.distance)[0];
   if(entrance)return pose(x,z,entrance);
   // Low slabs and ramp sides are solids. High decks retain traversable ground below.
-  if(candidates.some(hit=>hit.y>GROUND_ROAD_Y+.004&&hit.y<GROUND_ROAD_Y+2.25))return null;
-  return groundPose(x,z);
+  if(candidates.some(hit=>hit.y>groundY+.004&&hit.y<groundY+2.25))return null;
+  return groundPose(x,z,groundHeightAt);
  };
  const atHeight=(x:number,z:number,y:number,surfaceId?:string|null):SurfacePose|null=>{
   if(![x,y,z].every(Number.isFinite))return null;
-  if(surfaceId===null)return Math.abs(y-GROUND_ROAD_Y)<=.4?sample(x,z,groundPose(x,z)):null;
+  const groundY=groundHeightAt(x,z);
+  if(surfaceId===null)return Number.isFinite(groundY)&&Math.abs(y-groundY)<=.4?sample(x,z,groundPose(x,z,groundHeightAt)):null;
   const candidates=hits(x,z).filter(hit=>(surfaceId===undefined||hit.segment.road.roadId===surfaceId)&&Math.abs(hit.y-y)<=.4).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y)||a.distance-b.distance);
-  if(surfaceId===undefined&&Math.abs(y-GROUND_ROAD_Y)<=(candidates[0]?Math.abs(candidates[0].y-y):.4))return sample(x,z,groundPose(x,z));
+  if(surfaceId===undefined&&Number.isFinite(groundY)&&Math.abs(y-groundY)<=(candidates[0]?Math.abs(candidates[0].y-y):.4))return sample(x,z,groundPose(x,z,groundHeightAt));
   return candidates[0]?pose(x,z,candidates[0]):null;
  };
  const pitchAt=(position:SurfacePose,yaw:number):number=>{
-  if(position.surfaceId===null||!Number.isFinite(yaw))return 0;
+  if(!Number.isFinite(yaw))return 0;
+  if(position.surfaceId===null){const dx=Math.sin(yaw)*.5,dz=Math.cos(yaw)*.5,a=groundHeightAt(position.x-dx,position.z-dz),b=groundHeightAt(position.x+dx,position.z+dz);return Number.isFinite(a)&&Number.isFinite(b)?Math.atan(b-a):0;}
   const hit=hits(position.x,position.z).filter(candidate=>candidate.segment.road.roadId===position.surfaceId).sort((a,b)=>a.distance-b.distance)[0];
   if(!hit)return 0;
   const segment=hit.segment;

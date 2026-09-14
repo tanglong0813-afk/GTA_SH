@@ -35,3 +35,5 @@
 
 - v0.9.1创建场景前registerCityShaders，GLSL与includes随前端打包；Vite cityShaderAssets提供src/Shaders/*.fx并向dist输出相同资源。未知shader必须纯文本404，不能被SPA返回HTML。新增材质shader时同步注册库与优化入口，保留Babylon许可证。
 - getCompilationError可能是异步fallback留下的旧错误。仅allFallbacksProcessed且effect不可用才作终态失败；仍要求实际建筑和其他物体主画面绘制。新增修复需用缺失ShaderStore/HTML误返回的真实浏览器回归验证，不能只用NullEngine。预览缓存改用.cache/vite-preview-v091，与测试缓存继续分离。
+
+- 用户要求项目数据留在 E 盘：正式目录 E:\MyProject\GTA_SH；新隔离工作区放 E:\MyProject\GTA_SH_Worktrees；历史资料放 E:\MyProject\GTA_SH_Archive。不得在 C:\Users\唐龙\Documents\Codex 中新建实体项目副本或下载项目资源。原任务目录仅为兼容链接。缓存、测试临时目录、截图和输出均使用项目 .cache/artifacts 或 E 盘归档目录。

@@ -3,8 +3,8 @@ import {cityShaderAssets} from './config/shader-assets.ts';
 
 export default defineConfig({
   // A test server must not invalidate the dependency URLs of the user's running preview.
-  cacheDir:'.cache/vite-preview-v091',
-  plugins:[cityShaderAssets(),{name:'gta-sh-launcher-health',configureServer(server){server.middlewares.use('/__gta_sh_health',(_request,response)=>{response.setHeader('Content-Type','application/json; charset=utf-8');response.setHeader('Cache-Control','no-store');response.end(JSON.stringify({app:'gta-shanghai',root:server.config.root.replace(/\\/g,'/').replace(/\/$/,''),version:'0.9.1'}));});}}],
+  cacheDir:'.cache/vite-preview-v010',
+  plugins:[cityShaderAssets(),{name:'gta-sh-launcher-health',configureServer(server){server.middlewares.use('/__gta_sh_health',(_request,response)=>{response.setHeader('Content-Type','application/json; charset=utf-8');response.setHeader('Cache-Control','no-store');response.end(JSON.stringify({app:'gta-shanghai',root:server.config.root.replace(/\\/g,'/').replace(/\/$/,''),version:'0.10.0'}));});}}],
   server:{host:'127.0.0.1',port:5173,strictPort:true,hmr:false,watch:{ignored:['**/artifacts/**','**/data/raw/**','**/.cache/**']}},
   preview:{host:'127.0.0.1',port:4173,strictPort:true},
   optimizeDeps:{
@@ -12,6 +12,18 @@ export default defineConfig({
     // Include the new deep imports before the first page request. Otherwise a
     // v0.2 optimizer cache discovers these mid-load and invalidates active URLs.
     include:[
+      '@babylonjs/core/Materials/materialPluginBase.js',
+      '@babylonjs/core/Materials/shaderLanguage.js',
+      '@babylonjs/core/Materials/Textures/mirrorTexture.js',
+      '@babylonjs/core/Materials/Textures/dynamicTexture.js',
+      '@babylonjs/core/Maths/math.plane.js',
+      '@babylonjs/core/Maths/math.frustum.js',
+      '@babylonjs/core/Rendering/renderingGroup.js',
+      '@babylonjs/core/Loading/sceneLoader.js',
+      '@babylonjs/loaders/glTF/index.js',
+      '@babylonjs/core/Shaders/postprocess.vertex.js',
+      '@babylonjs/core/Shaders/pass.fragment.js',
+
       '@babylonjs/core/Engines/shaderStore.js',
       '@babylonjs/core/Shaders/pbr.vertex.js',
       '@babylonjs/core/Shaders/pbr.fragment.js',

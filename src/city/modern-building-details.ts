@@ -13,7 +13,7 @@ export interface ModernDetailBatch {
   key: string; role: ModernDetailRole; x: number; z: number;
   positions: number[]; normals: number[]; indices: number[]; colors: number[];
 }
-export interface ModernDetailGeometry { batches: ModernDetailBatch[]; buildings: number; facades: number; triangles: number }
+export interface ModernDetailGeometry { batches: ModernDetailBatch[]; buildings: number; facades: number; triangles: number;buildingIds:string[] }
 export interface ModernBuildingDetails {
   setMode(mode: 'day' | 'dusk' | 'night'): void;
   dispose(): void;
@@ -84,11 +84,11 @@ function sourceMount(building: CityBuilding, face: DetailFacade): { forward: boo
   return null;
 }
 
-function builder(face: DetailFacade, blocked: (x: number, z: number) => boolean) {
+function builder(face: DetailFacade, blocked: (x: number, z: number) => boolean, tileSize=TILE) {
   const length = Math.hypot(face.b[0] - face.a[0], face.b[1] - face.a[1]);
   const tx = (face.b[0] - face.a[0]) / length, tz = (face.b[1] - face.a[1]) / length;
   const [nx, nz] = face.normal;
-  const x = Math.floor((face.a[0] + face.b[0]) / 2 / TILE) * TILE, z = Math.floor((face.a[1] + face.b[1]) / 2 / TILE) * TILE;
+  const x = Math.floor((face.a[0] + face.b[0]) / 2 / tileSize) * tileSize, z = Math.floor((face.a[1] + face.b[1]) / 2 / tileSize) * tileSize;
   const batches = new Map<ModernDetailRole, ModernDetailBatch>(), clearance = new Map<string, boolean>();
   const world = (u: number, d: number): Point2 => [face.a[0] + tx * u + nx * d, face.a[1] + tz * u + nz * d];
   const quad = (role: ModernDetailRole, points: Point3[], normal: Point3, tint = WHITE) => {
@@ -128,8 +128,8 @@ function builder(face: DetailFacade, blocked: (x: number, z: number) => boolean)
   return { batches, length, world, box, panel, safe };
 }
 
-function buildFacade(source: CityBuilding, face: DetailFacade, forward: boolean, blocked: (x: number, z: number) => boolean, withRoof: boolean) {
-  const build = builder(face, blocked), { length, box, panel, safe } = build;
+function buildFacade(source: CityBuilding, face: DetailFacade, forward: boolean, blocked: (x: number, z: number) => boolean, withRoof: boolean, tileSize=TILE, streetDetail=false) {
+  const build = builder(face, blocked, tileSize), { length, box, panel, safe } = build;
   const family = classifyFacade(source), metric = FAMILY_METRICS[family], height = Math.min(face.maxY, source.height - .12);
   const bottom = Math.max(face.minY, source.minHeight + .12), floor = metric.floorHeight;
   const office = family === 'curtain' || family === 'ribbon', residential = family.includes('residential');
@@ -204,6 +204,37 @@ function buildFacade(source: CityBuilding, face: DetailFacade, forward: boolean,
     }
   }
 
+  // Streamed street layer adds individually mounted reveals on the same bay
+  // grid as the base PBR maps. Shallow components never cover the whole wall.
+  if(streetDetail){
+    const openings:Record<string,[number,number,number,number]>={
+      'warm-residential':[.20,.80,.25,.83],'slab-residential':[.14,.86,.28,.89],
+      'balcony-residential':[.13,.87,.34,.90],'stone-mixed':[.25,.75,.20,.81],
+      'brick-lowrise':[.18,.73,.30,.82],industrial:[.07,.93,.28,.71],
+    };
+    const opening=openings[family];
+    if(opening)for(let level=1;level<Math.min(5,floorCount);level++)for(let column=0;column<Math.min(bayCount,18);column++){
+      const ua=sourceU((column+opening[0])*metric.bayWidth),ub=sourceU((column+opening[1])*metric.bayWidth);
+      const l=Math.min(ua,ub),r=Math.max(ua,ub),y=(level+opening[2])*floor,top=(level+opening[3])*floor;
+      mounted('stone',l-.07,y-.09,r+.07,y+.01,.16);
+      if(family==='stone-mixed'||family==='brick-lowrise'){
+        mounted('stone',l-.06,y,l+.01,top+.06,.10);mounted('stone',r-.01,y,r+.06,top+.06,.10);
+        mounted('stone',l-.06,top-.01,r+.06,top+.07,.17);
+      }
+    }
+    const commercial=['commercial','retail','hotel','office'].includes(source.kind);
+    if(commercial&&source.minHeight<.2&&height>5){
+      for(let u=3;u+2.4<length;u+=6){
+        const l=u-1.8,r=u+1.8;
+        if(l<right+.4&&r>left-.4||!safe(l-.10,r+.10,.20))continue;
+        panel('glass',l,.28,r,2.85,.07);
+        for(const edge of [l,r])box('frame',edge-.035,.28,edge+.035,2.95,.065,.15);
+        box('stone',l-.1,2.95,r+.1,3.34,.035,.20);
+        facadeGeometry=true;
+      }
+    }
+  }
+
   let roofPlaced = false;
   if (withRoof && source.roof.length && source.height >= 8 && source.height <= 150) {
     const roofTriangles = source.roof.filter(triangle => triangle.length === 3 && triangle.every(finitePoint));
@@ -239,21 +270,22 @@ function buildFacade(source: CityBuilding, face: DetailFacade, forward: boolean,
   return { batches: [...build.batches.values()], facadeGeometry, roofPlaced };
 }
 
-export function buildModernDetailGeometry(data: CityData, plan: BuildingDetailPlan): ModernDetailGeometry {
+export interface ModernDetailBudget { tileSize?:number;maxBuildings?:number;maxFacades?:number;maxTriangles?:number;maxMeshes?:number;streetDetail?:boolean }
+export function buildModernDetailGeometry(data: CityData, plan: BuildingDetailPlan, budget:ModernDetailBudget={}): ModernDetailGeometry {
   const batches = new Map<string, ModernDetailBatch>(), decorated = new Set<string>(), roofDone = new Set<string>(), facesDone = new Set<string>();
   const sources = new Map(data.buildings.map(building => [building.id, building]));
   const collision = createCityCollision({ ...data, roads: [], buildings: data.buildings.filter(building => building.minHeight < 2) });
   let facades = 0, triangles = 0;
   for (const face of plan.facades) {
     const source = sources.get(face.buildingId);
-    if (!source || facesDone.has(face.id) || facades >= 80 || ![...face.a, ...face.b, ...face.normal, face.minY, face.maxY, source.height, source.minHeight].every(Number.isFinite) ||
+    if (!source || facesDone.has(face.id) || facades >= (budget.maxFacades??80) || ![...face.a, ...face.b, ...face.normal, face.minY, face.maxY, source.height, source.minHeight].every(Number.isFinite) ||
       source.minHeight >= 2 || source.height < 8 || face.maxY <= face.minY || Math.abs(Math.hypot(...face.normal) - 1) > 1e-6) continue;
     const mount = sourceMount(source, face);
     if (!mount) continue;
-    const next = buildFacade(source, face, mount.forward, collision.blocked, !roofDone.has(source.id));
+    const next = buildFacade(source, face, mount.forward, collision.blocked, !roofDone.has(source.id),budget.tileSize??TILE,budget.streetDetail??false);
     const count = next.batches.reduce((sum, batch) => sum + batch.indices.length / 3, 0);
     const additional = next.batches.filter(batch => !batches.has(batch.key)).length;
-    if (!count || triangles + count >= 160000 || batches.size + additional >= 100 || !decorated.has(source.id) && decorated.size >= 48) continue;
+    if (!count || triangles + count >= (budget.maxTriangles??160000) || batches.size + additional >= (budget.maxMeshes??100) || !decorated.has(source.id) && decorated.size >= (budget.maxBuildings??48)) continue;
     for (const batch of next.batches) {
       const target = batches.get(batch.key);
       if (!target) { batches.set(batch.key, batch); continue; }
@@ -267,7 +299,7 @@ export function buildModernDetailGeometry(data: CityData, plan: BuildingDetailPl
     if (next.roofPlaced) roofDone.add(source.id);
     decorated.add(source.id); triangles += count;
   }
-  return { batches: [...batches.values()], buildings: decorated.size, facades, triangles };
+  return { batches: [...batches.values()], buildings: decorated.size, facades, triangles,buildingIds:[...decorated] };
 }
 
 export function createModernBuildingDetails(scene: Scene, data: CityData, plan: BuildingDetailPlan): ModernBuildingDetails {

@@ -12,11 +12,16 @@ import {layerPixelShader} from '@babylonjs/core/Shaders/layer.fragment.js';
 import {hdrFilteringVertexShader} from '@babylonjs/core/Shaders/hdrFiltering.vertex.js';
 import {hdrFilteringPixelShader} from '@babylonjs/core/Shaders/hdrFiltering.fragment.js';
 import {depthBoxBlurPixelShader} from '@babylonjs/core/Shaders/depthBoxBlur.fragment.js';
+import {kernelBlurVertexShader} from '@babylonjs/core/Shaders/kernelBlur.vertex.js';
+import {kernelBlurPixelShader} from '@babylonjs/core/Shaders/kernelBlur.fragment.js';
+import {postprocessVertexShader} from '@babylonjs/core/Shaders/postprocess.vertex.js';
+import {passPixelShader} from '@babylonjs/core/Shaders/pass.fragment.js';
 import '@babylonjs/core/Shaders/ShadersInclude/shadowMapFragmentSoftTransparentShadow.js';
 
 const definitions=[pbrVertexShader,pbrPixelShader,defaultVertexShader,defaultPixelShader,
  backgroundVertexShader,backgroundPixelShader,shadowMapVertexShader,shadowMapPixelShader,
- layerVertexShader,layerPixelShader,hdrFilteringVertexShader,hdrFilteringPixelShader,depthBoxBlurPixelShader];
+ layerVertexShader,layerPixelShader,hdrFilteringVertexShader,hdrFilteringPixelShader,depthBoxBlurPixelShader,
+ kernelBlurVertexShader,kernelBlurPixelShader,postprocessVertexShader,passPixelShader];
 const bundledShaders=Object.freeze(Object.fromEntries(definitions.map(({name,shader})=>[name,shader])));
 const bundledIncludes=Object.freeze({...ShaderStore.IncludesShadersStore});
 /** A real GLSL fallback for Babylon's default src/Shaders/*.fx URLs, also emitted in production. */
