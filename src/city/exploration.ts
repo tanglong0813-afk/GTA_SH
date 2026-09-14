@@ -185,7 +185,7 @@ export function currentStop(plan: ExplorationPlan, progress: ExplorationProgress
 }
 
 /** Called only by the explicit E/button interaction, never by frame or camera updates. */
-export function advanceExploration(plan: ExplorationPlan, progress: ExplorationProgress, actor: { mode: string; x: number; z: number; speed: number }): { progress: ExplorationProgress; advanced: boolean; message: string } {
+export function advanceExploration(plan: ExplorationPlan, progress: ExplorationProgress, actor: { mode: string; x: number; z: number; speed: number; y?:number }): { progress: ExplorationProgress; advanced: boolean; message: string } {
   const next = readExploration(progress, plan);
   const deny = (message: string) => ({ progress: next, advanced: false, message });
   if (!next.started) return deny('请先开始沿江探索。');
@@ -193,6 +193,7 @@ export function advanceExploration(plan: ExplorationPlan, progress: ExplorationP
   if (!stop) return deny('沿江三站已全部记录。');
   if (actor.mode !== 'walk') return deny('请切换到步行控制，在点位附近按 E。');
   if (![actor.x, actor.z, actor.speed].every(Number.isFinite)) return deny('当前位置无效，请恢复步行后重试。');
+  if(actor.y!==undefined&&(!Number.isFinite(actor.y)||Math.abs(actor.y-.075)>.4))return deny('请回到地面的沿江视点后记录。');
   const remaining = distance(actor, stop);
   if (!Number.isFinite(stop.radius) || stop.radius <= 0 || remaining > Math.min(6, stop.radius)) return deny(`请靠近「${stop.title}」后按 E（${Math.ceil(remaining)} 米）。`);
   next.completed.push(stop.id);

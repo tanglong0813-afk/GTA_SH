@@ -4,6 +4,8 @@ export const MAX_VISIBLE_TREES = 64;
 export const MAX_VISIBLE_BENCHES = 40;
 const VISIBLE_DISTANCE = 250;
 const COLLISION_CELL = 8;
+// World-space tops of the current .085m-rooted tree crown and tilted bench back.
+const PROP_TOP = {tree:.085+5.1+1.23,bench:1.05};
 
 function finiteSite(site: WalkwayProp): boolean {
   return Number.isFinite(site.x) && Number.isFinite(site.z) && Number.isFinite(site.yaw);
@@ -20,7 +22,7 @@ export function selectVisibleWalkwayProps(sites: readonly WalkwayProp[], focus: 
 }
 
 /** Index every site once; view culling must never change physical obstacles. */
-export function createWalkwayPropCollision(sites: readonly WalkwayProp[]): (x: number, z: number) => boolean {
+export function createWalkwayPropCollision(sites: readonly WalkwayProp[]): (x: number, z: number, y?:number) => boolean {
   type Footprint = { kind: 'tree' | 'bench'; x: number; z: number; cos: number; sin: number };
   const cells = new Map<string, Footprint[]>();
   for (const site of sites) {
@@ -36,11 +38,12 @@ export function createWalkwayPropCollision(sites: readonly WalkwayProp[]): (x: n
       }
     }
   }
-  return (x, z) => {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+  return (x, z, y=0) => {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(y)) return false;
     const occupants = cells.get(`${Math.floor(x / COLLISION_CELL)}:${Math.floor(z / COLLISION_CELL)}`);
     if (!occupants) return false;
     for (const site of occupants) {
+      if(y>PROP_TOP[site.kind])continue;
       const dx = x - site.x, dz = z - site.z;
       if (site.kind === 'tree') {
         if (dx * dx + dz * dz <= .25) return true;

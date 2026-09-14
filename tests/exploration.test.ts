@@ -148,6 +148,10 @@ test('wrong versions, wrong plans, skipped checkpoints and malformed saves reset
 test('explicit advance requires starting the task and the active walking actor in range', () => {
   const initial = freshExploration(plan);
   const nearby = { mode: 'walk', x: 5, z: 18, speed: 0 };
+  const active=startExploration(initial);
+  assert.equal(advanceExploration(plan,active,{...nearby,y:12}).advanced,false,'a bridge above a ground stop does not earn progress');
+  assert.equal(advanceExploration(plan,active,{...nearby,y:NaN}).advanced,false);
+  assert.equal(advanceExploration(plan,active,{...nearby,y:.075}).advanced,true);
   assert.equal(advanceExploration(plan, initial, nearby).advanced, false);
   const started = startExploration(initial);
   for (const actor of [

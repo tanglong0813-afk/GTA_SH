@@ -23,6 +23,13 @@ const person = (patch: Partial<Pedestrian> = {}): Pedestrian => ({
 });
 const context = { player: null, vehicle: { x: 1000, z: 1000, yaw: 0, speed: 0 }, blocked: clear };
 
+test('ground pedestrians pass below elevated vehicles and players, while ground actors still stop them',()=>{
+  const obstacle={x:0,z:10,yaw:0,speed:0,y:12};
+  assert(stepPedestrians([person()],[route()],.1,{...context,vehicle:obstacle,player:obstacle})[0].distance>0);
+  assert.equal(stepPedestrians([person()],[route()],.1,{...context,vehicle:{...obstacle,y:.075}})[0].distance,0);
+  assert.equal(stepPedestrians([person()],[route()],.1,{...context,player:{...obstacle,y:.075}})[0].distance,0);
+});
+
 test('routes stay on supplied geometry, trim to 120m and prefer distinct source ways', () => {
   const paths = [path('near-a', [[0, -200], [0, 200]], 'source-a'), path('near-a2', [[1, -200], [1, 200]], 'source-a'),
     ...Array.from({ length: 8 }, (_, i) => path(`b-${i}`, [[i + 2, -200], [i + 2, 200]], `source-b-${i}`))];

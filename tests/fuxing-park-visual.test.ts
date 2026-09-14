@@ -121,6 +121,20 @@ test('marker posts remain physical obstacles after their associated trees are cu
   park.dispose(); scene.dispose(); engine.dispose();
 });
 
+test('elevated actors clear park benches and entrance boards without removing ground collision', () => {
+  const {engine,scene}=setup(),park=createFuxingParkVisual(scene,fixture());
+  assert.equal(park.blocked(OX+13,OZ-5,.075),true);
+  assert.equal(park.blocked(OX+13,OZ-5,6.075),false);
+  const structure=park.meshes.find(mesh=>mesh.name==='park-marker:structure');assert.ok(structure);
+  const positions=structure.getVerticesData('position')!;
+  let x=0,z=0;for(let i=0;i<24;i++){x+=positions[i*3]+structure.position.x;z+=positions[i*3+2]+structure.position.z;}x/=24;z/=24;
+  assert.equal(park.blocked(x,z,.075),true);
+  assert.equal(park.blocked(x,z,1.3),true);
+  assert.equal(park.blocked(x,z,1.5),false);
+  park.update({x:9000,z:9000},'night');assert.equal(park.blocked(x,z,.075),true);assert.equal(park.blocked(x,z,6.075),false);
+  park.dispose();scene.dispose();engine.dispose();
+});
+
 test('entrance lettering reads left-to-right from either side of the mounted plate', () => {
   const { engine, scene } = setup(), park = createFuxingParkVisual(scene, fixture());
   const labels = park.meshes.find(mesh => mesh.name === 'park-marker:labels'); assert.ok(labels);

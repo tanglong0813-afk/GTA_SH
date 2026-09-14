@@ -2,7 +2,7 @@ import type { Point2 } from './types.ts';
 import type { WalkwayPath } from './walkway-types.ts';
 export type Pedestrian = { id:string;routeId:string;x:number;z:number;yaw:number;speed:number;distance:number;along:number;direction:1|-1;waiting:number;blockedFor:number };
 export type PedestrianRoute = { id:string;points:Point2[];length:number };
-type Context={player:{x:number;z:number}|null;vehicle:{x:number;z:number;yaw:number;speed:number};blocked:(x:number,z:number)=>boolean};
+type Context={player:{x:number;z:number;y?:number}|null;vehicle:{x:number;z:number;yaw:number;speed:number;y?:number};blocked:(x:number,z:number)=>boolean};
 type Blocked = (x:number,z:number)=>boolean;
 type Geometry = { points:Point2[]; distances:number[]; length:number };
 const EPS = 1e-8;
@@ -110,6 +110,7 @@ export function createPedestrians(routes:readonly PedestrianRoute[],blocked:Bloc
 }
 
 function vehicleBlocks(x:number,z:number,vehicle:Context['vehicle']):boolean{
+  if(Number.isFinite(vehicle.y)&&vehicle.y!>2.1)return false;
   if(![vehicle.x,vehicle.z,vehicle.yaw,vehicle.speed].every(Number.isFinite))return true;
   const dx=x-vehicle.x,dz=z-vehicle.z,c=Math.cos(vehicle.yaw),s=Math.sin(vehicle.yaw);
   const side=dx*c-dz*s,forward=dx*s+dz*c,predicted=vehicle.speed*.8;
@@ -140,7 +141,7 @@ export function stepPedestrians(people:readonly Pedestrian[],routes:readonly Ped
       const along=next.along+next.direction*step,to=sample(g,along,next.direction);
       const player=context.player;
       if(!clearAt(to.x,to.z,context.blocked)||
-         (player&&Number.isFinite(player.x)&&Number.isFinite(player.z)&&
+         (player&&(player.y===undefined||!Number.isFinite(player.y)||player.y<=2.1)&&Number.isFinite(player.x)&&Number.isFinite(player.z)&&
           (Math.hypot(next.x-player.x,next.z-player.z)<=1.4||Math.hypot(to.x-player.x,to.z-player.z)<=1.4))||
          vehicleBlocks(to.x,to.z,context.vehicle)||
          [...states.values()].some(other=>other.id!==next.id&&Math.hypot(to.x-other.x,to.z-other.z)<1.2)){

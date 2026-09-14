@@ -14,7 +14,7 @@ import { createWalkwayPropCollision, MAX_VISIBLE_BENCHES, MAX_VISIBLE_TREES, sel
 
 export interface WalkwayVisual {
   update(focus: { x: number; z: number }, mode: 'day' | 'dusk'): void;
-  blocked(x: number, z: number): boolean;
+  blocked(x: number, z: number, y?:number): boolean;
   dispose(): void;
   readonly stats: { paths: number; pavingTriangles: number; treeSites: number; benchSites: number; visibleTrees: number; visibleBenches: number };
   readonly focus: { x: number; z: number } | null;
@@ -268,7 +268,7 @@ export function createWalkwayVisual(scene: Scene, data: WalkwayData): WalkwayVis
       visibleTrees = updatePool(selectVisibleWalkwayProps(data.props, lastFocus, 'tree'), visibleTrees, treeMeshes, treeMatrices);
       visibleBenches = updatePool(selectVisibleWalkwayProps(data.props, lastFocus, 'bench'), visibleBenches, benchMeshes, benchMatrices);
     },
-    blocked: (x, z) => !disposed && blocked(x, z),
+    blocked: (x, z, y) => !disposed && blocked(x, z, y),
     dispose() {
       if (disposed) return;
       disposed = true;

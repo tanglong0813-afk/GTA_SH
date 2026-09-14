@@ -12,7 +12,7 @@ import { createWalkwayVisual } from './walkway-visual.ts';
 
 export interface FuxingParkVisual {
   update(focus: { x: number; z: number }, mode: 'day' | 'dusk' | 'night'): void;
-  blocked(x: number, z: number): boolean;
+  blocked(x: number, z: number, y?:number): boolean;
   dispose(): void;
   readonly stats: { groundTriangles: number; waterTriangles: number; paths: number; trees: number; benches: number; visibleTrees: number; visibleBenches: number; markers: number };
   readonly meshes: Mesh[];
@@ -193,7 +193,7 @@ export function createFuxingParkVisual(scene: Scene, data: ParkData): FuxingPark
   let disposed = false;
   const visual: FuxingParkVisual = {
     update(focus, mode) { if (!disposed) walkway.update({ x: focus.x, z: focus.z }, mode === 'night' ? 'dusk' : mode); },
-    blocked(x, z) { return !disposed && (walkway.blocked(x, z) || markers.some(marker => marker.posts.some(post => Math.hypot(post[0] - x, post[1] - z) <= .16))); },
+    blocked(x, z, y=0) { return !disposed && Number.isFinite(y) && (walkway.blocked(x, z, y) || (y<=1.46&&markers.some(marker => marker.posts.some(post => Math.hypot(post[0] - x, post[1] - z) <= .16)))); },
     dispose() { if (disposed) return; disposed = true; walkway.dispose(); for (const mesh of ownMeshes) mesh.dispose(); for (const owned of materials) owned.dispose(); atlas?.dispose(); },
     get stats() { const stats = walkway.stats; return { groundTriangles, waterTriangles, paths: stats.paths, trees: stats.treeSites, benches: stats.benchSites,
       visibleTrees: stats.visibleTrees, visibleBenches: stats.visibleBenches, markers: markers.length }; },

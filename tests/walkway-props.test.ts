@@ -71,3 +71,20 @@ test('non-finite focus and malformed sites cannot poison visibility or collision
   assert.equal(blocked(0, Infinity), false);
   assert.equal(blocked(0, 0), true);
 });
+
+test('an elevated actor clears a bench while low foot positions still collide', () => {
+  const blocked=createWalkwayPropCollision([prop('seat','bench',0)]);
+  assert.equal(blocked(0,0),true);
+  assert.equal(blocked(0,0,.075),true);
+  assert.equal(blocked(0,0,.9),true);
+  assert.equal(blocked(0,0,1.2),false);
+  assert.equal(blocked(0,0,6.075),false);
+});
+
+test('tree collision stops at the rendered crown height and invalid heights do not poison it', () => {
+  const blocked=createWalkwayPropCollision([prop('tree','tree',0)]);
+  assert.equal(blocked(0,0,6.3),true);
+  assert.equal(blocked(0,0,6.5),false);
+  assert.equal(blocked(0,0,12.075),false);
+  assert.equal(blocked(0,0,NaN),false);
+});

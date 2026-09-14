@@ -1,0 +1,195 @@
+{
+  "schemaVersion": 1,
+  "sourceSha256": "98d64de9dbd32a130178add4c7ecac1114526b30dfaf2c99dd6e2b6081ebd0db",
+  "method": "separation_estimate",
+  "units": "metres",
+  "count": 37,
+  "note": "Authored usable-width estimates for sourced branch/main-road separation. sourceWidth preserves the existing exported width, which is not necessarily surveyed. Original city data and height profiles are unchanged.",
+  "roads": [
+    {
+      "roadId": "way/10360977",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/11771972",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/12262310",
+      "sourceWidth": 12.8,
+      "effectiveWidth": 12.1
+    },
+    {
+      "roadId": "way/1231065645",
+      "sourceWidth": 12.8,
+      "effectiveWidth": 8.7
+    },
+    {
+      "roadId": "way/1231065651",
+      "sourceWidth": 12.8,
+      "effectiveWidth": 6.2
+    },
+    {
+      "roadId": "way/1231065652",
+      "sourceWidth": 12.8,
+      "effectiveWidth": 11.7
+    },
+    {
+      "roadId": "way/14788285",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 6
+    },
+    {
+      "roadId": "way/148734977",
+      "sourceWidth": 9.6,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/148734997",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/233808165",
+      "sourceWidth": 9.6,
+      "effectiveWidth": 6.5
+    },
+    {
+      "roadId": "way/257151129",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/39752628",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 6
+    },
+    {
+      "roadId": "way/439447764",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/439447765",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/439447767",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/439838741",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/47053800",
+      "sourceWidth": 14,
+      "effectiveWidth": 7.6
+    },
+    {
+      "roadId": "way/47053909",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/509524228",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/513082638",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/513082641",
+      "sourceWidth": 9.6,
+      "effectiveWidth": 6.5
+    },
+    {
+      "roadId": "way/538432098",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/538432101",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/813852683",
+      "sourceWidth": 12.8,
+      "effectiveWidth": 6.2
+    },
+    {
+      "roadId": "way/813852685",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/8756463",
+      "sourceWidth": 6.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/900399274",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/900399277",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/958890766",
+      "sourceWidth": 14,
+      "effectiveWidth": 8.8
+    },
+    {
+      "roadId": "way/958890767",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216727",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216729",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216732",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216733",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216736",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216739",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    },
+    {
+      "roadId": "way/975216744",
+      "sourceWidth": 8.4,
+      "effectiveWidth": 3.5
+    }
+  ]
+}
